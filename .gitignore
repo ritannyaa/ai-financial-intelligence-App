@@ -11,3 +11,15 @@ __pycache__/
 
 # VS Code settings
 .vscode/
+
+
+# Version control folders
+.git/
+.svn/
+.hg/
+
+# macOS system files
+.DS_Store
+
+# Windows system files
+Thumbs.db
