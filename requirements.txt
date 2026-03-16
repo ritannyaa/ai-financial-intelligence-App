@@ -4,4 +4,4 @@ numpy
 scikit-learn
 matplotlib
 flask
-python-dotenv
+python-dotenv 
