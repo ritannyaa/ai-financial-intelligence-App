@@ -1,4 +1,3 @@
-print("File is running!")
 import re
 from db_client import supabase
 
