@@ -1,5 +1,5 @@
 import re 
-def clean_merchant(merchant_name):
+def clean_merchant(merchant_name):       # it will remove the @,1  ,S-s,etc...
     text=re.sub(r'[^a-z0-9\s]'," ",merchant_name.lower()).strip()
     merchant_name=re.sub(r'\s+', ' ', text)
     return merchant_name

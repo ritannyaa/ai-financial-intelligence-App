@@ -16,9 +16,9 @@ def parse_csv(file_path):
     with open (file_path,'r') as file:
         reader=csv.DictReader(file)
         
-        transactions = [] 
+        transactions = []
         for row in reader:
-            transactions.append(clean_row(row))  
+            transactions.append(clean_row(row))
         return transactions
 
 def display_transactions(transactions):
