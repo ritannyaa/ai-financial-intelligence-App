@@ -5,8 +5,10 @@ import '../constants/app_colors.dart';
 import '../constants/app_strings.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/insights_provider.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/loading_widget.dart';
 import '../widgets/error_widget.dart';
+import '../widgets/profile_sheet.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -14,14 +16,52 @@ class DashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(AppStrings.appName),
+        backgroundColor: AppColors.background,
+        title: const Text(
+          AppStrings.appName,
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh, color: AppColors.textPrimary),
             onPressed: () {
               context.read<TransactionProvider>().refresh();
               context.read<InsightsProvider>().fetchAllInsights();
+            },
+          ),
+          Consumer<AuthProvider>(
+            builder: (context, auth, _) {
+              return Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: GestureDetector(
+                  onTap: () => ProfileSheet.show(context),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: const BoxDecoration(
+                      gradient: AppColors.primaryGradient,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        auth.user?.displayName.isNotEmpty == true
+                            ? auth.user!.displayName[0].toUpperCase()
+                            : '?',
+                        style: const TextStyle(
+                          color: AppColors.textOnPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
             },
           ),
         ],
@@ -41,18 +81,27 @@ class DashboardScreen extends StatelessWidget {
               await txProvider.refresh();
               await insightsProvider.fetchAllInsights();
             },
+            color: AppColors.primary,
+            backgroundColor: AppColors.surface,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Welcome back, Yahesh! 👋',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  Consumer<AuthProvider>(
+                    builder: (context, auth, _) {
+                      final name = auth.user?.displayName ?? 'there';
+                      return Text(
+                        'Welcome back,\n$name 👋',
+                        style: const TextStyle(
+                          fontSize: 28,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
+                          height: 1.2,
                         ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 4),
                   const Text(
@@ -83,6 +132,7 @@ class DashboardScreen extends StatelessWidget {
       mainAxisSpacing: 12,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
+      childAspectRatio: 1.2,
       children: [
         _SummaryCard(
           title: AppStrings.totalTransactions,
@@ -106,7 +156,7 @@ class DashboardScreen extends StatelessWidget {
         ),
         _SummaryCard(
           title: AppStrings.thisMonth,
-          value: 'March',
+          value: 'June',
           icon: Icons.calendar_today,
           color: AppColors.info,
         ),
@@ -123,39 +173,64 @@ class DashboardScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Recent Transactions',
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         const SizedBox(height: 12),
         if (recent.isEmpty)
-          const Center(child: Text(AppStrings.noTransactions))
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Center(
+              child: Text(
+                AppStrings.noTransactions,
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            ),
+          )
         else
-          Card(
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: recent.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 1, color: AppColors.divider),
               itemBuilder: (context, index) {
                 final t = recent[index];
                 return ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.primary.withOpacity(0.1),
+                    backgroundColor: AppColors.primary.withOpacity(0.15),
                     child: const Icon(Icons.shopping_bag,
                         color: AppColors.primary, size: 20),
                   ),
                   title: Text(
                     t.displayName,
-                    style: const TextStyle(fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  subtitle: Text(t.source.toUpperCase()),
+                  subtitle: Text(
+                    t.source.toUpperCase(),
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
                   trailing: Text(
                     t.formattedDate,
                     style: const TextStyle(
-                      color: AppColors.textSecondary,
+                      color: AppColors.textHint,
                       fontSize: 12,
                     ),
                   ),
@@ -183,36 +258,46 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Icon(icon, color: color, size: 28),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(10),
             ),
-          ],
-        ),
+            child: Icon(icon, color: color, size: 22),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
