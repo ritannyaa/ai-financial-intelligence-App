@@ -22,4 +22,44 @@ __pycache__/
 .DS_Store
 
 # Windows system files's
-Thumbs.db
+Thumbs.db.env
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins-dependencies
+.metadata
+build/
+.idea/
+*.iml
+analysis_options.yaml
+devtools_options.yaml
+pubspec.lock
+
+# Test files / archives
+files.zip
+new_test_transactions.csv
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins-dependencies
+.metadata
+build/
+.idea/
+*.iml
+analysis_options.yaml
+devtools_options.yaml
+pubspec.lock
+
+# Test files / archives
+files.zip
+new_test_transactions.csv
+
+# IDE
+.vscode/
+*.swp
+*.swo
