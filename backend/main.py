@@ -2,7 +2,6 @@ import os
 import sys
 import time
 
-# Add project root to path so all modules can be found
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
@@ -16,7 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.routes import transactions, predictions, insights, auth, ai_chat
+from backend.routes import transactions, predictions, insights, auth, ai_chat, budget
 
 app = FastAPI(
     title="AI Financial Intelligence API",
@@ -60,7 +59,7 @@ app.include_router(predictions.router, prefix="/predict", tags=["AI Predictions"
 app.include_router(insights.router, prefix="/insights", tags=["Financial Insights"])
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(ai_chat.router, prefix="/ai", tags=["AI Assistant"])
-
+app.include_router(budget.router, prefix="/budget", tags=["Budget Coach"])
 
 @app.get("/", tags=["Root"])
 def root():

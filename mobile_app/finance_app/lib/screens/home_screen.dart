@@ -7,6 +7,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/insights_provider.dart';
 import 'dashboard_screen.dart';
 import 'transactions_screen.dart';
+import 'budget_screen.dart';
 import 'insights_screen.dart';
 import 'health_score_screen.dart';
 
@@ -23,6 +24,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final List<Widget> _screens = const [
     DashboardScreen(),
     TransactionsScreen(),
+    BudgetScreen(),
     InsightsScreen(),
     HealthScoreScreen(),
   ];
@@ -39,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: IndexedStack(
         index: _currentIndex,
         children: _screens,
@@ -49,25 +52,30 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() => _currentIndex = index);
         },
         backgroundColor: AppColors.surface,
-        indicatorColor: AppColors.primary.withOpacity(0.1),
+        indicatorColor: AppColors.primary.withOpacity(0.2),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
+            icon: Icon(Icons.home_outlined, color: AppColors.textSecondary),
             selectedIcon: Icon(Icons.home, color: AppColors.primary),
             label: AppStrings.tabHome,
           ),
           NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
+            icon: Icon(Icons.receipt_long_outlined, color: AppColors.textSecondary),
             selectedIcon: Icon(Icons.receipt_long, color: AppColors.primary),
             label: AppStrings.tabTransactions,
           ),
           NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
+            icon: Icon(Icons.account_balance_wallet_outlined, color: AppColors.textSecondary),
+            selectedIcon: Icon(Icons.account_balance_wallet, color: AppColors.primary),
+            label: AppStrings.tabBudget,
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined, color: AppColors.textSecondary),
             selectedIcon: Icon(Icons.insights, color: AppColors.primary),
             label: AppStrings.tabInsights,
           ),
           NavigationDestination(
-            icon: Icon(Icons.favorite_outline),
+            icon: Icon(Icons.favorite_outline, color: AppColors.textSecondary),
             selectedIcon: Icon(Icons.favorite, color: AppColors.primary),
             label: AppStrings.tabHealth,
           ),
