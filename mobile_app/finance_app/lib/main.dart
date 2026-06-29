@@ -6,6 +6,7 @@ import 'providers/transaction_provider.dart';
 import 'providers/insights_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
+import 'providers/subscription_provider.dart';
 import 'screens/auth/splash_screen.dart';
 import 'constants/app_colors.dart';
 
@@ -23,11 +24,12 @@ Future<void> main() async {
 
   runApp(
     MultiProvider(
-      providers: [
+ providers: [
   ChangeNotifierProvider(create: (_) => AuthProvider()),
   ChangeNotifierProvider(create: (_) => TransactionProvider()),
   ChangeNotifierProvider(create: (_) => InsightsProvider()),
   ChangeNotifierProvider(create: (_) => BudgetProvider()),
+  ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
 ],
       child: const FinanceApp(),
     ),

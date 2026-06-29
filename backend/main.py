@@ -15,8 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.routes import transactions, predictions, insights, auth, ai_chat, budget
-
+from backend.routes import transactions, predictions, insights, auth, ai_chat, budget, subscriptions
 app = FastAPI(
     title="AI Financial Intelligence API",
     description="Startup-level backend API for AI-powered personal finance assistant",
@@ -60,6 +59,7 @@ app.include_router(insights.router, prefix="/insights", tags=["Financial Insight
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 app.include_router(ai_chat.router, prefix="/ai", tags=["AI Assistant"])
 app.include_router(budget.router, prefix="/budget", tags=["Budget Coach"])
+app.include_router(subscriptions.router, prefix="/subscriptions", tags=["Subscription Killer"])
 
 @app.get("/", tags=["Root"])
 def root():
