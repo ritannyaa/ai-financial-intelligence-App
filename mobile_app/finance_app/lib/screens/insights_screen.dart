@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
 import '../providers/subscription_provider.dart';
 import '../models/subscription_model.dart';
+import '../services/notification_service.dart';
 
 class InsightsScreen extends StatefulWidget {
   const InsightsScreen({super.key});
@@ -21,6 +23,42 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
   }
 
+  Future<void> _sendReminders() async {
+    final provider = context.read<SubscriptionProvider>();
+    
+    // Force fresh fetch first
+    await provider.fetchAll();
+    
+    debugPrint('🧪 After fetch: ${provider.subscriptions.length} total, ${provider.activeSubscriptions.length} active');
+    
+    final count = await NotificationService.sendAllPendingReminders(
+      provider.activeSubscriptions,
+    );
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(count > 0
+              ? '📩 Sent $count reminders'
+              : 'No subscriptions due in next 7 days'),
+          backgroundColor: AppColors.primary,
+        ),
+      );
+    }
+  }
+
+  Future<void> _testNotification() async {
+    await NotificationService.showTestNotification();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('🎉 Test notification sent!'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -35,6 +73,44 @@ class _InsightsScreenState extends State<InsightsScreen> {
           ),
         ),
         actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.notifications_outlined,
+                color: AppColors.textPrimary),
+            color: AppColors.surface,
+            onSelected: (value) async {
+              if (value == 'test') {
+                await _testNotification();
+              } else if (value == 'reminders') {
+                await _sendReminders();
+              }
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'test',
+                child: Row(
+                  children: [
+                    Icon(Icons.notifications_active,
+                        color: AppColors.primary, size: 18),
+                    SizedBox(width: 12),
+                    Text('Test Notification',
+                        style: TextStyle(color: AppColors.textPrimary)),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'reminders',
+                child: Row(
+                  children: [
+                    Icon(Icons.schedule,
+                        color: AppColors.warning, size: 18),
+                    SizedBox(width: 12),
+                    Text('Check for Reminders',
+                        style: TextStyle(color: AppColors.textPrimary)),
+                  ],
+                ),
+              ),
+            ],
+          ),
           IconButton(
             icon: const Icon(Icons.refresh, color: AppColors.textPrimary),
             onPressed: () => context.read<SubscriptionProvider>().fetchAll(),
@@ -59,7 +135,6 @@ class _InsightsScreenState extends State<InsightsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Subscription Killer Section
                   _SectionHeader(
                     title: '🔪 Subscription Killer',
                     subtitle: 'AI-powered recurring payment manager',
@@ -167,16 +242,11 @@ class _SavingsCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _Stat(
-                  label: 'Active',
-                  value: '${savings.totalActive}',
-                ),
+                child: _Stat(label: 'Active', value: '${savings.totalActive}'),
               ),
               Expanded(
                 child: _Stat(
-                  label: 'Cancelled',
-                  value: '${savings.totalCancelled}',
-                ),
+                    label: 'Cancelled', value: '${savings.totalCancelled}'),
               ),
               Expanded(
                 child: _Stat(
@@ -318,10 +388,8 @@ class _SubscriptionsList extends StatelessWidget {
                 color: AppColors.primary,
                 size: 16,
               ),
-              label: const Text(
-                'Rescan',
-                style: TextStyle(color: AppColors.primary),
-              ),
+              label: const Text('Rescan',
+                  style: TextStyle(color: AppColors.primary)),
             ),
           ],
         ),
@@ -356,7 +424,8 @@ class _SubscriptionsList extends StatelessWidget {
           if (provider.showCancelled) ...[
             const SizedBox(height: 12),
             ...provider.cancelledSubscriptions.map(
-              (sub) => _SubscriptionCard(subscription: sub, provider: provider),
+              (sub) =>
+                  _SubscriptionCard(subscription: sub, provider: provider),
             ),
           ],
         ],
@@ -421,13 +490,15 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('No', style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text('No',
+                style: TextStyle(color: AppColors.textSecondary)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               'Yes, Cancel',
-              style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: AppColors.error, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -636,8 +707,8 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
               else
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () => widget.provider
-                        .restoreSubscription(sub.id),
+                    onPressed: () =>
+                        widget.provider.restoreSubscription(sub.id),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.success.withOpacity(0.15),
                       foregroundColor: AppColors.success,

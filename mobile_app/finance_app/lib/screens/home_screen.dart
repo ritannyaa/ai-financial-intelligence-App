@@ -5,6 +5,8 @@ import '../constants/app_colors.dart';
 import '../constants/app_strings.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/insights_provider.dart';
+import '../providers/subscription_provider.dart';
+import '../services/notification_service.dart';
 import 'dashboard_screen.dart';
 import 'transactions_screen.dart';
 import 'budget_screen.dart';
@@ -32,9 +34,14 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Load initial data
       context.read<TransactionProvider>().fetchTransactions();
       context.read<InsightsProvider>().fetchAllInsights();
+      context.read<SubscriptionProvider>().fetchAll();
+      
+      // Initialize push notifications after user is logged in
+      await NotificationService.initialize();
     });
   }
 
@@ -60,13 +67,16 @@ class _HomeScreenState extends State<HomeScreen> {
             label: AppStrings.tabHome,
           ),
           NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined, color: AppColors.textSecondary),
+            icon: Icon(Icons.receipt_long_outlined,
+                color: AppColors.textSecondary),
             selectedIcon: Icon(Icons.receipt_long, color: AppColors.primary),
             label: AppStrings.tabTransactions,
           ),
           NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined, color: AppColors.textSecondary),
-            selectedIcon: Icon(Icons.account_balance_wallet, color: AppColors.primary),
+            icon: Icon(Icons.account_balance_wallet_outlined,
+                color: AppColors.textSecondary),
+            selectedIcon:
+                Icon(Icons.account_balance_wallet, color: AppColors.primary),
             label: AppStrings.tabBudget,
           ),
           NavigationDestination(

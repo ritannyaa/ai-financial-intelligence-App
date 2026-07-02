@@ -1,20 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'providers/transaction_provider.dart';
 import 'providers/insights_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/subscription_provider.dart';
+import 'services/notification_service.dart';
 import 'screens/auth/splash_screen.dart';
 import 'constants/app_colors.dart';
 
+// IMPORTANT: Replace with YOUR Supabase credentials!
 const String SUPABASE_URL = 'https://xahmyqyctdpwkejunnme.supabase.co';
 const String SUPABASE_ANON_KEY = 'sb_publishable_ewkVBGzsra9PR1hravU8CQ__jNYWbnT';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase
+  await Firebase.initializeApp();
+
+  // Set up background message handler
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
   // Initialize Supabase
   await Supabase.initialize(
@@ -24,13 +34,13 @@ Future<void> main() async {
 
   runApp(
     MultiProvider(
- providers: [
-  ChangeNotifierProvider(create: (_) => AuthProvider()),
-  ChangeNotifierProvider(create: (_) => TransactionProvider()),
-  ChangeNotifierProvider(create: (_) => InsightsProvider()),
-  ChangeNotifierProvider(create: (_) => BudgetProvider()),
-  ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
-],
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => TransactionProvider()),
+        ChangeNotifierProvider(create: (_) => InsightsProvider()),
+        ChangeNotifierProvider(create: (_) => BudgetProvider()),
+        ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
+      ],
       child: const FinanceApp(),
     ),
   );
