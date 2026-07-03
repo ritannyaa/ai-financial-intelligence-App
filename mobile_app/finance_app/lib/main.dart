@@ -9,6 +9,7 @@ import 'providers/insights_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/subscription_provider.dart';
+import 'providers/savings_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/auth/splash_screen.dart';
 import 'constants/app_colors.dart';
@@ -40,7 +41,8 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => InsightsProvider()),
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
         ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
-      ],
+        ChangeNotifierProvider(create: (_) => SavingsProvider()),
+],
       child: const FinanceApp(),
     ),
   );

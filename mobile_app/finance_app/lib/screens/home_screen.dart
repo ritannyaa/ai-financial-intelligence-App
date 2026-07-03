@@ -11,6 +11,7 @@ import 'dashboard_screen.dart';
 import 'transactions_screen.dart';
 import 'budget_screen.dart';
 import 'insights_screen.dart';
+import 'savings_screen.dart';
 import 'health_score_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -24,12 +25,12 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
   final List<Widget> _screens = const [
-    DashboardScreen(),
-    TransactionsScreen(),
-    BudgetScreen(),
-    InsightsScreen(),
-    HealthScoreScreen(),
-  ];
+  DashboardScreen(),
+  TransactionsScreen(),
+  BudgetScreen(),
+  SavingsScreen(),
+  HealthScoreScreen(),
+];
 
   @override
   void initState() {
@@ -80,9 +81,9 @@ class _HomeScreenState extends State<HomeScreen> {
             label: AppStrings.tabBudget,
           ),
           NavigationDestination(
-            icon: Icon(Icons.insights_outlined, color: AppColors.textSecondary),
-            selectedIcon: Icon(Icons.insights, color: AppColors.primary),
-            label: AppStrings.tabInsights,
+                icon: Icon(Icons.savings_outlined, color: AppColors.textSecondary),
+                selectedIcon: Icon(Icons.savings, color: AppColors.primary),
+                label: 'Savings',   
           ),
           NavigationDestination(
             icon: Icon(Icons.favorite_outline, color: AppColors.textSecondary),

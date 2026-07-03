@@ -1,0 +1,136 @@
+class SavingsGoal {
+  final String id;
+  final String name;
+  final String icon;
+  final double target;
+  final double current;
+  final double remaining;
+  final double progressPercent;
+  final int roundupLevel;
+  final String? targetDate;
+  final int? estimatedMonthsToComplete;
+
+  const SavingsGoal({
+    required this.id,
+    required this.name,
+    required this.icon,
+    required this.target,
+    required this.current,
+    required this.remaining,
+    required this.progressPercent,
+    required this.roundupLevel,
+    this.targetDate,
+    this.estimatedMonthsToComplete,
+  });
+
+  factory SavingsGoal.fromJson(Map<String, dynamic> json) {
+    return SavingsGoal(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'My Goal',
+      icon: json['icon']?.toString() ?? '🎯',
+      target: (json['target'] as num?)?.toDouble() ?? 0,
+      current: (json['current'] as num?)?.toDouble() ?? 0,
+      remaining: (json['remaining'] as num?)?.toDouble() ?? 0,
+      progressPercent: (json['progress_percent'] as num?)?.toDouble() ?? 0,
+      roundupLevel: (json['roundup_level'] as num?)?.toInt() ?? 10,
+      targetDate: json['target_date']?.toString(),
+      estimatedMonthsToComplete: (json['estimated_months_to_complete'] as num?)?.toInt(),
+    );
+  }
+}
+
+class SavingsPeriodStats {
+  final double totalSaved;
+  final int roundupCount;
+  final double avgPerRoundup;
+
+  const SavingsPeriodStats({
+    required this.totalSaved,
+    required this.roundupCount,
+    this.avgPerRoundup = 0,
+  });
+
+  factory SavingsPeriodStats.fromJson(Map<String, dynamic> json) {
+    return SavingsPeriodStats(
+      totalSaved: (json['total_saved'] as num?)?.toDouble() ?? 0,
+      roundupCount: (json['roundup_count'] as num?)?.toInt() ?? 0,
+      avgPerRoundup: (json['avg_per_roundup'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
+class SavingsSummary {
+  final bool hasGoal;
+  final SavingsGoal? goal;
+  final SavingsPeriodStats thisMonth;
+  final SavingsPeriodStats allTime;
+
+  const SavingsSummary({
+    required this.hasGoal,
+    this.goal,
+    this.thisMonth = const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
+    this.allTime = const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
+  });
+
+  factory SavingsSummary.fromJson(Map<String, dynamic> json) {
+    return SavingsSummary(
+      hasGoal: json['has_goal'] == true,
+      goal: json['goal'] != null 
+          ? SavingsGoal.fromJson(json['goal'] as Map<String, dynamic>)
+          : null,
+      thisMonth: json['this_month'] != null
+          ? SavingsPeriodStats.fromJson(json['this_month'] as Map<String, dynamic>)
+          : const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
+      allTime: json['all_time'] != null
+          ? SavingsPeriodStats.fromJson(json['all_time'] as Map<String, dynamic>)
+          : const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
+    );
+  }
+}
+
+class RoundUp {
+  final String id;
+  final double originalAmount;
+  final double roundedAmount;
+  final double roundupSaved;
+  final String? merchant;
+  final String createdAt;
+
+  const RoundUp({
+    required this.id,
+    required this.originalAmount,
+    required this.roundedAmount,
+    required this.roundupSaved,
+    this.merchant,
+    required this.createdAt,
+  });
+
+  factory RoundUp.fromJson(Map<String, dynamic> json) {
+    return RoundUp(
+      id: json['id']?.toString() ?? '',
+      originalAmount: (json['original_amount'] as num?)?.toDouble() ?? 0,
+      roundedAmount: (json['rounded_amount'] as num?)?.toDouble() ?? 0,
+      roundupSaved: (json['roundup_saved'] as num?)?.toDouble() ?? 0,
+      merchant: json['merchant']?.toString(),
+      createdAt: json['created_at']?.toString() ?? '',
+    );
+  }
+
+  String get displayMerchant {
+    if (merchant == null || merchant!.isEmpty) return 'Purchase';
+    return merchant![0].toUpperCase() + merchant!.substring(1);
+  }
+
+  String get icon {
+    final m = (merchant ?? '').toLowerCase();
+    if (m.contains('netflix')) return '🎬';
+    if (m.contains('spotify')) return '🎵';
+    if (m.contains('hotstar')) return '🍿';
+    if (m.contains('gym')) return '🏋️';
+    if (m.contains('uber') || m.contains('ola')) return '🚗';
+    if (m.contains('coffee') || m.contains('starbucks')) return '☕';
+    if (m.contains('food') || m.contains('swiggy') || m.contains('zomato')) return '🍔';
+    if (m.contains('amazon') || m.contains('flipkart')) return '🛍️';
+    return '💳';
+  }
+}
