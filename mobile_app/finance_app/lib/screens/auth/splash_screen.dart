@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../constants/app_colors.dart';
 import '../../constants/app_strings.dart';
 import '../../providers/auth_provider.dart';
+import '../home_screen.dart';
 import 'welcome_screen.dart';
 import 'onboarding_screen.dart';
-import '../home_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -18,14 +19,29 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _navigateAfterDelay();
+    _waitForAuthAndNavigate();
   }
 
-  Future<void> _navigateAfterDelay() async {
-    await Future.delayed(const Duration(milliseconds: 1500));
-    if (!mounted) return;
-
+  /// Wait for auth initialization to complete, then navigate.
+  /// This fixes the session persistence bug!
+  Future<void> _waitForAuthAndNavigate() async {
+    // Show splash for minimum 1.5 seconds (for branding)
+    final minSplashTime = Future.delayed(const Duration(milliseconds: 1500));
+    
+    // Wait for auth to finish initializing
     final auth = context.read<AuthProvider>();
+    
+    // Poll until auth is done initializing (max 5 seconds)
+    int attempts = 0;
+    while (auth.isInitializing && attempts < 50) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      attempts++;
+    }
+    
+    // Ensure minimum splash time has elapsed
+    await minSplashTime;
+    
+    if (!mounted) return;
     
     Widget destination;
     if (auth.isAuthenticated) {
@@ -51,16 +67,17 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // Logo
             Container(
-              width: 100,
-              height: 100,
+              width: 120,
+              height: 120,
               decoration: BoxDecoration(
                 gradient: AppColors.primaryGradient,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(30),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.3),
-                    blurRadius: 24,
+                    color: AppColors.primary.withOpacity(0.5),
+                    blurRadius: 40,
                     spreadRadius: 4,
                   ),
                 ],
@@ -68,10 +85,12 @@ class _SplashScreenState extends State<SplashScreen> {
               child: const Icon(
                 Icons.account_balance_wallet,
                 color: AppColors.textOnPrimary,
-                size: 56,
+                size: 64,
               ),
             ),
             const SizedBox(height: 32),
+            
+            // App name
             const Text(
               AppStrings.appName,
               style: TextStyle(
@@ -81,6 +100,8 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            
+            // Tagline
             const Text(
               AppStrings.appTagline,
               style: TextStyle(
@@ -89,9 +110,15 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
             ),
             const SizedBox(height: 48),
-            const CircularProgressIndicator(
-              color: AppColors.primary,
-              strokeWidth: 3,
+            
+            // Loading indicator
+            const SizedBox(
+              width: 32,
+              height: 32,
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
+                strokeWidth: 3,
+              ),
             ),
           ],
         ),

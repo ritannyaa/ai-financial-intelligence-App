@@ -10,6 +10,7 @@ import 'providers/auth_provider.dart';
 import 'providers/budget_provider.dart';
 import 'providers/subscription_provider.dart';
 import 'providers/savings_provider.dart';
+import 'providers/chat_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/auth/splash_screen.dart';
 import 'constants/app_colors.dart';
@@ -21,13 +22,9 @@ const String SUPABASE_ANON_KEY = 'sb_publishable_ewkVBGzsra9PR1hravU8CQ__jNYWbnT
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
   await Firebase.initializeApp();
-
-  // Set up background message handler
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  // Initialize Supabase
   await Supabase.initialize(
     url: SUPABASE_URL,
     anonKey: SUPABASE_ANON_KEY,
@@ -42,7 +39,8 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => BudgetProvider()),
         ChangeNotifierProvider(create: (_) => SubscriptionProvider()),
         ChangeNotifierProvider(create: (_) => SavingsProvider()),
-],
+        ChangeNotifierProvider(create: (_) => ChatProvider()),
+      ],
       child: const FinanceApp(),
     ),
   );
@@ -65,12 +63,17 @@ class FinanceApp extends StatelessWidget {
           error: AppColors.error,
         ),
         useMaterial3: true,
-        fontFamily: 'Roboto',
+        // Removed fontFamily: 'Roboto' — use system font which supports all emojis!
         appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.background,
           foregroundColor: AppColors.textPrimary,
           elevation: 0,
-          centerTitle: true,
+          centerTitle: false,  // Changed to false for better title fitting
+          titleTextStyle: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       home: const SplashScreen(),

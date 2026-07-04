@@ -52,7 +52,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('🎉 Test notification sent!'),
+          content: Text('Test notification sent'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -539,7 +539,7 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
         children: [
           Row(
             children: [
-              Text(sub.icon, style: const TextStyle(fontSize: 28)),
+              Icon(sub.icon, size: 28, color: AppColors.primary),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

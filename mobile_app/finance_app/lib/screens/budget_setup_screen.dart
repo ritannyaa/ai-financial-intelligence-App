@@ -199,7 +199,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                                   ),
                                 ),
                                 child: const Text(
-                                  '✨ Generate AI Budget',
+                                  'Generate AI Budget',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -323,10 +323,10 @@ class _AIGeneratingAnimationState extends State<_AIGeneratingAnimation>
   int _messageIndex = 0;
 
   final List<String> _messages = [
-    '🤔 Analyzing your profile...',
-    '🧠 Calculating optimal amounts...',
-    '✨ Generating personalized budget...',
-    '🎯 Optimizing for your goals...',
+    'Analyzing your profile...',
+    'Calculating optimal amounts...',
+    'Generating personalized budget...',
+    'Optimizing for your goals...',
   ];
 
   @override
@@ -361,68 +361,112 @@ class _AIGeneratingAnimationState extends State<_AIGeneratingAnimation>
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedBuilder(
-            animation: _rotateController,
-            builder: (context, child) {
-              return Transform.rotate(
-                angle: _rotateController.value * 2 * math.pi,
-                child: AnimatedBuilder(
-                  animation: _pulseController,
-                  builder: (context, child) {
-                    final scale = 1.0 + (_pulseController.value * 0.1);
-                    return Transform.scale(
-                      scale: scale,
-                      child: Container(
-                        width: 140,
-                        height: 140,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Icon with softly pulsing halo (no rotation)
+            AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, _) {
+                final t = _pulseController.value;
+                final haloScale = 1.0 + (t * 0.25);
+                final haloOpacity = (1.0 - t) * 0.35;
+                return SizedBox(
+                  width: 160,
+                  height: 160,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Outer halo
+                      Transform.scale(
+                        scale: haloScale,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.primary
+                                .withOpacity(haloOpacity),
+                          ),
+                        ),
+                      ),
+                      // Solid gradient circle with icon
+                      Container(
+                        width: 96,
+                        height: 96,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: AppColors.primaryGradient,
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primary.withOpacity(0.5),
-                              blurRadius: 40 + (_pulseController.value * 20),
-                              spreadRadius: 8,
+                              color: AppColors.primary.withOpacity(0.4),
+                              blurRadius: 24,
+                              spreadRadius: 2,
                             ),
                           ],
                         ),
                         child: const Icon(
                           Icons.auto_awesome,
                           color: Colors.white,
-                          size: 64,
+                          size: 40,
                         ),
                       ),
-                    );
-                  },
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 48),
-          const Text(
-            'AI is thinking...',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+                    ],
+                  ),
+                );
+              },
             ),
-          ),
-          const SizedBox(height: 16),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 400),
-            child: Text(
-              _messages[_messageIndex],
-              key: ValueKey(_messageIndex),
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 15,
+            const SizedBox(height: 40),
+            const Text(
+              'Generating your budget',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 22,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 350),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.3),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: Text(
+                  _messages[_messageIndex],
+                  key: ValueKey(_messageIndex),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 32),
+            // Slim horizontal progress bar
+            SizedBox(
+              width: 200,
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                backgroundColor: AppColors.divider,
+                valueColor:
+                    AlwaysStoppedAnimation<Color>(AppColors.primary),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -442,15 +486,15 @@ class _AISuggestionView extends StatelessWidget {
     required this.onReject,
   });
 
-  String _icon(String category) {
+  IconData _icon(String category) {
     switch (category) {
-      case 'food': return '🍽️';
-      case 'transport': return '🚗';
-      case 'shopping': return '🛍️';
-      case 'entertainment': return '🎬';
-      case 'health': return '💊';
-      case 'education': return '📚';
-      default: return '💰';
+      case 'food': return Icons.restaurant;
+      case 'transport': return Icons.directions_car;
+      case 'shopping': return Icons.shopping_bag;
+      case 'entertainment': return Icons.movie_outlined;
+      case 'health': return Icons.medical_services;
+      case 'education': return Icons.school;
+      default: return Icons.savings;
     }
   }
 
@@ -518,7 +562,7 @@ class _AISuggestionView extends StatelessWidget {
                 const Divider(color: AppColors.divider, height: 24),
 
                 _SuggestionRow(
-                  icon: '💰',
+                  icon: Icons.savings,
                   label: 'Savings',
                   amount: suggestion.savings,
                   highlight: true,
@@ -645,7 +689,7 @@ class _AISuggestionView extends StatelessWidget {
 }
 
 class _SuggestionRow extends StatelessWidget {
-  final String icon;
+  final IconData icon;
   final String label;
   final double amount;
   final bool highlight;
@@ -663,7 +707,7 @@ class _SuggestionRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
-          Text(icon, style: const TextStyle(fontSize: 24)),
+          Icon(icon, size: 24, color: AppColors.primary),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
@@ -700,16 +744,16 @@ class _BudgetInputField extends StatelessWidget {
     this.onChanged,
   });
 
-  String get _icon {
+  IconData get _icon {
     switch (category) {
-      case 'food': return '🍽️';
-      case 'transport': return '🚗';
-      case 'shopping': return '🛍️';
-      case 'entertainment': return '🎬';
-      case 'health': return '💊';
-      case 'education': return '📚';
-      case 'other': return '📦';
-      default: return '💰';
+      case 'food': return Icons.restaurant;
+      case 'transport': return Icons.directions_car;
+      case 'shopping': return Icons.shopping_bag;
+      case 'entertainment': return Icons.movie_outlined;
+      case 'health': return Icons.medical_services;
+      case 'education': return Icons.school;
+      case 'other': return Icons.inventory_2;
+      default: return Icons.savings;
     }
   }
 
@@ -727,7 +771,7 @@ class _BudgetInputField extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Text(_icon, style: const TextStyle(fontSize: 24)),
+            Icon(_icon, size: 24, color: AppColors.primary),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

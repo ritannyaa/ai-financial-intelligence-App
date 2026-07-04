@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 class SavingsGoal {
   final String id;
   final String name;
@@ -121,16 +122,16 @@ class RoundUp {
     return merchant![0].toUpperCase() + merchant!.substring(1);
   }
 
-  String get icon {
+  IconData get icon {
     final m = (merchant ?? '').toLowerCase();
-    if (m.contains('netflix')) return '🎬';
-    if (m.contains('spotify')) return '🎵';
-    if (m.contains('hotstar')) return '🍿';
-    if (m.contains('gym')) return '🏋️';
-    if (m.contains('uber') || m.contains('ola')) return '🚗';
-    if (m.contains('coffee') || m.contains('starbucks')) return '☕';
-    if (m.contains('food') || m.contains('swiggy') || m.contains('zomato')) return '🍔';
-    if (m.contains('amazon') || m.contains('flipkart')) return '🛍️';
-    return '💳';
+    if (m.contains('netflix')) return Icons.movie_outlined;
+    if (m.contains('spotify')) return Icons.music_note;
+    if (m.contains('hotstar')) return Icons.tv;
+    if (m.contains('gym')) return Icons.fitness_center;
+    if (m.contains('uber') || m.contains('ola')) return Icons.directions_car;
+    if (m.contains('coffee') || m.contains('starbucks')) return Icons.local_cafe;
+    if (m.contains('food') || m.contains('swiggy') || m.contains('zomato')) return Icons.restaurant;
+    if (m.contains('amazon') || m.contains('flipkart')) return Icons.shopping_bag;
+    return Icons.credit_card;
   }
 }

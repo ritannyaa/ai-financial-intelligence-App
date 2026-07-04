@@ -121,7 +121,7 @@ class NotificationService {
     debugPrint('🔔 Showing test notification...');
     await _localNotifications.show(
       DateTime.now().millisecondsSinceEpoch % 100000,
-      '🎉 Notifications Working!',
+      'Notifications Working',
       'You\'ll receive subscription reminders here',
       _defaultDetails,
     );
@@ -137,7 +137,7 @@ class NotificationService {
     debugPrint('🔔 Sending reminder: $displayName in $daysAway days');
     await _localNotifications.show(
       merchant.hashCode,
-      '💸 $displayName renews soon',
+      '$displayName renews soon',
       'You\'ll be charged ₹${amount.toStringAsFixed(0)} in $daysAway ${daysAway == 1 ? 'day' : 'days'}',
       _defaultDetails,
     );

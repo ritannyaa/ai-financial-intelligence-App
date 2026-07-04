@@ -29,8 +29,7 @@ class BudgetService {
       throw Exception('Failed to load budget: ${response.body}');
     }
   }
-
-  /// Save budgets
+/// Save budgets
   static Future<bool> save({
     required Map<String, double> budgets,
     bool isAiSuggested = false,
@@ -43,9 +42,9 @@ class BudgetService {
         'is_ai_suggested': isAiSuggested,
       }),
     );
-
     return response.statusCode == 200;
   }
+
 
   /// Get AI-suggested budget — fetches profile first, sends explicit values
   static Future<AIBudgetSuggestion> getAISuggestion() async {

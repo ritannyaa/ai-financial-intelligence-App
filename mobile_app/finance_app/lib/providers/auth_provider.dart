@@ -1,58 +1,51 @@
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 
-enum AuthStatus { initial, authenticated, unauthenticated, loading }
-
 class AuthProvider extends ChangeNotifier {
-  AuthStatus _status = AuthStatus.initial;
   UserModel? _user;
+  bool _isLoading = false;
+  bool _isInitializing = true;  // Track initial auth check
   String? _errorMessage;
 
-  AuthStatus get status => _status;
   UserModel? get user => _user;
+  bool get isAuthenticated => _user != null;
+  bool get isLoading => _isLoading;
+  bool get isInitializing => _isInitializing;
   String? get errorMessage => _errorMessage;
-  bool get isAuthenticated => _status == AuthStatus.authenticated;
-  bool get isLoading => _status == AuthStatus.loading;
-  bool get needsOnboarding =>
-      _user != null && !_user!.onboardingCompleted;
+  bool get needsOnboarding => _user != null && !_user!.onboardingCompleted;
 
   AuthProvider() {
     _init();
   }
 
+  /// Restore session on app startup
   Future<void> _init() async {
-    if (AuthService.isLoggedIn) {
-      _user = await AuthService.getProfile();
-      _status = AuthStatus.authenticated;
-    } else {
-      _status = AuthStatus.unauthenticated;
-    }
-    notifyListeners();
-
-    // Listen to auth state changes
-    AuthService.authStateChanges.listen((authState) async {
-      if (authState.event == AuthChangeEvent.signedIn) {
+    _isInitializing = true;
+    try {
+      // Check if user is logged in (session restored by Supabase)
+      if (AuthService.isLoggedIn) {
         _user = await AuthService.getProfile();
-        _status = AuthStatus.authenticated;
-        notifyListeners();
-      } else if (authState.event == AuthChangeEvent.signedOut) {
-        _user = null;
-        _status = AuthStatus.unauthenticated;
-        notifyListeners();
+        debugPrint('🔐 Auth init: User restored (${_user?.email ?? "unknown"})');
+      } else {
+        debugPrint('🔐 Auth init: No session');
       }
-    });
+    } catch (e) {
+      debugPrint('⚠️ Auth init error: $e');
+    } finally {
+      _isInitializing = false;
+      notifyListeners();
+    }
   }
 
+  /// Sign up with email and password
   Future<bool> signUp({
     required String email,
     required String password,
     required String fullName,
   }) async {
-    _status = AuthStatus.loading;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _clearError();
 
     try {
       final response = await AuthService.signUp(
@@ -60,121 +53,131 @@ class AuthProvider extends ChangeNotifier {
         password: password,
         fullName: fullName,
       );
-
+      
       if (response.user != null) {
+        // Wait a moment for profile trigger to create user_profiles row
+        await Future.delayed(const Duration(milliseconds: 500));
         _user = await AuthService.getProfile();
-        _status = AuthStatus.authenticated;
-        notifyListeners();
-        return true;
-      } else {
-        _errorMessage = 'Signup failed. Please try again.';
-        _status = AuthStatus.unauthenticated;
-        notifyListeners();
-        return false;
+        _setLoading(false);
+        return _user != null;
       }
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
-      _status = AuthStatus.unauthenticated;
-      notifyListeners();
+      _setLoading(false);
       return false;
     } catch (e) {
-      _errorMessage = 'An unexpected error occurred: $e';
-      _status = AuthStatus.unauthenticated;
-      notifyListeners();
+      _setError(_parseError(e.toString()));
+      _setLoading(false);
       return false;
     }
   }
 
+  /// Sign in with email and password
   Future<bool> signIn({
     required String email,
     required String password,
   }) async {
-    _status = AuthStatus.loading;
-    _errorMessage = null;
-    notifyListeners();
+    _setLoading(true);
+    _clearError();
 
     try {
       final response = await AuthService.signIn(
         email: email,
         password: password,
       );
-
+      
       if (response.user != null) {
         _user = await AuthService.getProfile();
-        _status = AuthStatus.authenticated;
-        notifyListeners();
-        return true;
-      } else {
-        _errorMessage = 'Login failed';
-        _status = AuthStatus.unauthenticated;
-        notifyListeners();
-        return false;
+        _setLoading(false);
+        return _user != null;
       }
-    } on AuthException catch (e) {
-      _errorMessage = e.message;
-      _status = AuthStatus.unauthenticated;
-      notifyListeners();
+      _setLoading(false);
       return false;
     } catch (e) {
-      _errorMessage = 'An unexpected error occurred: $e';
-      _status = AuthStatus.unauthenticated;
-      notifyListeners();
+      _setError(_parseError(e.toString()));
+      _setLoading(false);
       return false;
     }
   }
 
-  Future<bool> signInWithGoogle() async {
-    _status = AuthStatus.loading;
-    notifyListeners();
-
-    try {
-      final success = await AuthService.signInWithGoogle();
-      return success;
-    } catch (e) {
-      _errorMessage = 'Google sign-in failed: $e';
-      _status = AuthStatus.unauthenticated;
-      notifyListeners();
-      return false;
-    }
-  }
-
+  /// Sign out
   Future<void> signOut() async {
-    await AuthService.signOut();
-    _user = null;
-    _status = AuthStatus.unauthenticated;
-    notifyListeners();
+    _setLoading(true);
+    try {
+      await AuthService.signOut();
+      _user = null;
+    } catch (e) {
+      _setError(_parseError(e.toString()));
+    }
+    _setLoading(false);
   }
 
+  /// Complete onboarding
   Future<bool> completeOnboarding({
     required double monthlyIncome,
     required String lifestyle,
     required String locationType,
     required List<String> goals,
   }) async {
+    _setLoading(true);
+    _clearError();
+
     try {
-      final updated = await AuthService.updateProfile(
+      _user = await AuthService.updateProfile(
         monthlyIncome: monthlyIncome,
         lifestyle: lifestyle,
         locationType: locationType,
         goals: goals,
         onboardingCompleted: true,
       );
-
-      if (updated != null) {
-        _user = updated;
-        notifyListeners();
-        return true;
-      }
-      return false;
+      _setLoading(false);
+      return _user != null;
     } catch (e) {
-      _errorMessage = 'Failed to save profile: $e';
-      notifyListeners();
+      _setError(_parseError(e.toString()));
+      _setLoading(false);
       return false;
     }
   }
 
-  void clearError() {
-    _errorMessage = null;
+  /// Refresh user data from server
+  Future<void> refreshUser() async {
+    try {
+      _user = await AuthService.getProfile();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Refresh user error: $e');
+    }
+  }
+
+  /// Parse Supabase error messages into user-friendly text
+  String _parseError(String error) {
+    if (error.contains('Invalid login credentials')) {
+      return 'Wrong email or password. Please try again.';
+    }
+    if (error.contains('User already registered')) {
+      return 'This email is already registered. Try logging in.';
+    }
+    if (error.contains('Email not confirmed')) {
+      return 'Please verify your email first.';
+    }
+    if (error.contains('Password should be at least')) {
+      return 'Password must be at least 6 characters.';
+    }
+    if (error.contains('network') || error.contains('SocketException')) {
+      return 'Network error. Check your connection.';
+    }
+    return error.replaceAll('Exception:', '').trim();
+  }
+
+  void _setLoading(bool value) {
+    _isLoading = value;
     notifyListeners();
+  }
+
+  void _setError(String? error) {
+    _errorMessage = error;
+    notifyListeners();
+  }
+
+  void _clearError() {
+    _errorMessage = null;
   }
 }

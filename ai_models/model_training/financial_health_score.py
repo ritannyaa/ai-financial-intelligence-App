@@ -9,10 +9,10 @@ SCORE_WEIGHTS = {
 }
 
 HEALTH_LABELS = {
-    (80, 100): {"label": "Excellent", "emoji": "🌟", "message": "Outstanding financial health! Keep it up!"},
-    (60, 79):  {"label": "Good",      "emoji": "✅", "message": "Good financial habits. Small improvements possible."},
-    (40, 59):  {"label": "Fair",      "emoji": "⚠️",  "message": "Room for improvement. Review your subscriptions."},
-    (0,  39):  {"label": "Poor",      "emoji": "🔴", "message": "Urgent attention needed. Reduce unnecessary spending."},
+    (80, 100): {"label": "Excellent", "emoji": "", "message": "Outstanding financial health! Keep it up!"},
+    (60, 79):  {"label": "Good",      "emoji": "", "message": "Good financial habits. Small improvements possible."},
+    (40, 59):  {"label": "Fair",      "emoji": "",  "message": "Room for improvement. Review your subscriptions."},
+    (0,  39):  {"label": "Poor",      "emoji": "", "message": "Urgent attention needed. Reduce unnecessary spending."},
 }
 
 
@@ -64,7 +64,7 @@ def calculate_health_score(
 
 
 def _build_score_result(score: float, breakdown: Dict, error: str = None) -> Dict[str, Any]:
-    label_info = {"label": "Unknown", "emoji": "❓", "message": "Score unavailable"}
+    label_info = {"label": "Unknown", "emoji": "", "message": "Score unavailable"}
 
     for (low, high), info in HEALTH_LABELS.items():
         if low <= score <= high:
@@ -86,15 +86,15 @@ def get_improvement_tips(score_result: Dict[str, Any]) -> List[str]:
     breakdown = score_result.get("breakdown", {})
 
     if breakdown.get("savings_ratio", 100) < 20:
-        tips.append("💡 Try to save at least 20% of your income each month")
+        tips.append("Try to save at least 20% of your income each month")
     if breakdown.get("subscription_score", 100) < 70:
-        tips.append("💡 Review your subscriptions — cancel ones you rarely use")
+        tips.append("Review your subscriptions — cancel ones you rarely use")
     if breakdown.get("anomaly_score", 100) < 80:
-        tips.append("💡 You have unusual spending — review large transactions")
+        tips.append("You have unusual spending — review large transactions")
     if breakdown.get("consistency_score", 100) < 60:
-        tips.append("💡 Try to maintain consistent monthly spending habits")
+        tips.append("Try to maintain consistent monthly spending habits")
     if not tips:
-        tips.append("🌟 Keep up the excellent financial habits!")
+        tips.append("Keep up the excellent financial habits!")
 
     return tips
 

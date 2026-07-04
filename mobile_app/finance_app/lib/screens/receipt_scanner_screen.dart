@@ -94,7 +94,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('🎉 $message'),
+            content: Text('$message'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -129,7 +129,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.background,
         title: const Text(
-          '📸 Scan Receipt',
+          'Scan Receipt',
           style: TextStyle(
             color: AppColors.textPrimary,
             fontWeight: FontWeight.bold,

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 class SubscriptionModel {
   final String id;
   final String merchant;
@@ -47,18 +48,18 @@ class SubscriptionModel {
   String get displayName =>
       merchant.isEmpty ? 'Unknown' : merchant[0].toUpperCase() + merchant.substring(1);
 
-  String get icon {
+  IconData get icon {
     final m = merchant.toLowerCase();
-    if (m.contains('netflix')) return '🎬';
-    if (m.contains('spotify')) return '🎵';
-    if (m.contains('hotstar') || m.contains('prime')) return '🍿';
-    if (m.contains('youtube')) return '📺';
-    if (m.contains('gym')) return '🏋️';
-    if (m.contains('uber') || m.contains('ola')) return '🚗';
-    if (m.contains('swiggy') || m.contains('zomato')) return '🍔';
-    if (m.contains('amazon')) return '📦';
-    if (m.contains('flipkart')) return '🛍️';
-    return '🔄';
+    if (m.contains('netflix')) return Icons.movie_outlined;
+    if (m.contains('spotify')) return Icons.music_note;
+    if (m.contains('hotstar') || m.contains('prime')) return Icons.tv;
+    if (m.contains('youtube')) return Icons.smart_display;
+    if (m.contains('gym')) return Icons.fitness_center;
+    if (m.contains('uber') || m.contains('ola')) return Icons.directions_car;
+    if (m.contains('swiggy') || m.contains('zomato')) return Icons.restaurant;
+    if (m.contains('amazon')) return Icons.local_shipping;
+    if (m.contains('flipkart')) return Icons.shopping_bag;
+    return Icons.autorenew;
   }
 
   double get monthlyEquivalent {

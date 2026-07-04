@@ -87,7 +87,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
             
             // ============ SUBSCRIPTIONS SECTION ============
             _SectionHeader(
-              title: '🔪 Subscription Killer',
+              title: 'Subscription Killer',
               subtitle: 'AI-powered recurring payment manager',
             ),
             const SizedBox(height: 16),
@@ -247,6 +247,17 @@ class _BudgetSection extends StatelessWidget {
 }
 
 class _TotalBudgetCard extends StatelessWidget {
+  IconData _statusIcon(String status) {
+    switch (status) {
+      case 'over_budget': return Icons.warning_amber_rounded;
+      case 'warning': return Icons.trending_up;
+      case 'on_track': return Icons.check_circle_outline;
+      case 'under_spending': return Icons.eco;
+      case 'good': return Icons.check_circle_outline;
+      default: return Icons.help_outline;
+    }
+  }
+
   final CategoryBudget total;
 
   const _TotalBudgetCard({required this.total});
@@ -311,7 +322,7 @@ class _TotalBudgetCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(total.statusEmoji, style: const TextStyle(fontSize: 18)),
+                  Icon(_statusIcon(total.status), size: 18, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(
                     total.statusMessage,
@@ -342,16 +353,16 @@ class _CategoryBudgetCard extends StatelessWidget {
 
   const _CategoryBudgetCard({required this.category});
 
-  String get _icon {
+  IconData get _icon {
     switch (category.category.toLowerCase()) {
-      case 'food': return '🍽️';
-      case 'transport': return '🚗';
-      case 'shopping': return '🛍️';
-      case 'entertainment': return '🎬';
-      case 'health': return '💊';
-      case 'education': return '📚';
-      case 'other': return '📦';
-      default: return '💰';
+      case 'food': return Icons.restaurant;
+      case 'transport': return Icons.directions_car;
+      case 'shopping': return Icons.shopping_bag;
+      case 'entertainment': return Icons.movie_outlined;
+      case 'health': return Icons.medical_services;
+      case 'education': return Icons.school;
+      case 'other': return Icons.inventory_2;
+      default: return Icons.savings;
     }
   }
 
@@ -378,7 +389,7 @@ class _CategoryBudgetCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(_icon, style: const TextStyle(fontSize: 20)),
+              Icon(_icon, size: 20, color: AppColors.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -460,7 +471,7 @@ class _SectionHeader extends StatelessWidget {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('🎉 Test notification sent!'),
+                      content: Text('Test notification sent'),
                       backgroundColor: AppColors.success,
                     ),
                   );
@@ -753,10 +764,10 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
 
   String get _verdictLabel {
     switch (widget.subscription.aiVerdict) {
-      case 'keep': return '✅ Keep';
-      case 'review': return '⚠️ Review';
-      case 'cancel': return '❌ Cancel';
-      default: return '🤖 AI Verdict';
+      case 'keep': return 'Keep';
+      case 'review': return 'Review';
+      case 'cancel': return 'Cancel';
+      default: return 'AI Verdict';
     }
   }
 
@@ -825,7 +836,7 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
         children: [
           Row(
             children: [
-              Text(sub.icon, style: const TextStyle(fontSize: 24)),
+              Icon(sub.icon, size: 24, color: AppColors.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

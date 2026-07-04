@@ -102,7 +102,7 @@ class DashboardScreen extends StatelessWidget {
                     builder: (context, auth, _) {
                       final name = auth.user?.displayName ?? 'there';
                       return Text(
-                        'Welcome back,\n$name 👋',
+                        'Welcome back,\n$name',
                         style: const TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,

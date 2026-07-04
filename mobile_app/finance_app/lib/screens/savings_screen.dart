@@ -82,12 +82,12 @@ class _SavingsScreenState extends State<SavingsScreen> {
 class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
             Container(
               width: 120,
               height: 120,
@@ -130,54 +130,78 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             _FeatureRow(
-              icon: '🎯',
+              icon: Icons.flag_outlined,
               title: 'Set a goal',
               subtitle: 'iPhone, trip, or emergency fund',
             ),
             const SizedBox(height: 12),
             _FeatureRow(
-              icon: '⚡',
+              icon: Icons.bolt,
               title: 'Auto round-up',
               subtitle: '₹347 → ₹350 automatically',
             ),
             const SizedBox(height: 12),
             _FeatureRow(
-              icon: '💰',
+              icon: Icons.savings,
               title: 'Watch it grow',
               subtitle: 'Small change adds up fast',
             ),
             const SizedBox(height: 40),
-            SizedBox(
+            Container(
               width: double.infinity,
               height: 56,
-              child: ElevatedButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SavingsSetupScreen()),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textOnPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGradient,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withOpacity(0.35),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
                   ),
-                ),
-                icon: const Icon(Icons.add),
-                label: const Text(
-                  'Create Your First Goal',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SavingsSetupScreen(),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.add_rounded,
+                        color: AppColors.textOnPrimary,
+                        size: 22,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Create Your First Goal',
+                        style: TextStyle(
+                          color: AppColors.textOnPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
 }
 
 class _FeatureRow extends StatelessWidget {
-  final String icon;
+  final IconData icon;
   final String title;
   final String subtitle;
 
@@ -191,7 +215,7 @@ class _FeatureRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(icon, style: const TextStyle(fontSize: 32)),
+        Icon(icon, size: 32, color: AppColors.primary),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -280,7 +304,7 @@ class _GoalCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(goal.icon, style: const TextStyle(fontSize: 40)),
+              Icon(savingsIconForKey(goal.icon), size: 40, color: Colors.white),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -608,7 +632,7 @@ class _HistorySection extends StatelessWidget {
               itemBuilder: (context, index) {
                 final r = history[index];
                 return ListTile(
-                  leading: Text(r.icon, style: const TextStyle(fontSize: 24)),
+                  leading: Icon(r.icon, size: 24, color: AppColors.primary),
                   title: Text(
                     r.displayMerchant,
                     style: const TextStyle(

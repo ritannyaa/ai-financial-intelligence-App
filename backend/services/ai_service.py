@@ -1,4 +1,5 @@
 """
+import re
 AI Service — Unified Groq Llama 3 assistant for all features.
 Handles budget suggestions, insights, chat, anomaly explanations, etc.
 """
@@ -141,6 +142,33 @@ class AIAssistant:
     # FEATURE: BUDGET SUGGESTION
     # ============================================
     
+
+    def _parse_llm_json(self, content: str) -> dict:
+        """Robustly parse JSON from an LLM response.
+        Handles markdown fences, surrounding prose, trailing commas, single quotes."""
+        import json, re
+        if not content:
+            raise json.JSONDecodeError("Empty content", "", 0)
+        text = content.strip()
+        if text.startswith("```"):
+            nl = text.find("\n")
+            if nl != -1:
+                text = text[nl+1:]
+            if text.endswith("```"):
+                text = text[:-3]
+            text = text.strip()
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            text = text[start:end+1]
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+        repaired = re.sub(r",\s*([}\]])", r"\1", text)
+        if "'" in repaired and '"' not in repaired:
+            repaired = repaired.replace("'", '"')
+        return json.loads(repaired)
+
     def suggest_budget(self, user_id: str, monthly_income: float, 
                        lifestyle: str, location_type: str, 
                        goals: List[str]) -> Dict:
@@ -195,17 +223,9 @@ Rules:
         # Update quota
         self._update_quota(user_id, result["tokens"])
         
-        # Try to parse JSON from response
+        # Try to parse JSON from response (robust parser)
         try:
-            content = result["content"].strip()
-            # Remove markdown code blocks if present
-            if content.startswith("```"):
-                content = content.split("```")[1]
-                if content.startswith("json"):
-                    content = content[4:]
-            content = content.strip()
-            
-            budget_data = json.loads(content)
+            budget_data = self._parse_llm_json(result["content"])
             
             # Save to chat history
             self._save_chat_history(

@@ -4,6 +4,39 @@ import 'package:provider/provider.dart';
 import '../constants/app_colors.dart';
 import '../providers/savings_provider.dart';
 
+/// Icon choice definition: stable string key + Material Icon
+
+/// Public helper so other screens can render the saved icon key as an IconData.
+IconData savingsIconForKey(String key) {
+  switch (key) {
+    case 'phone': return Icons.smartphone;
+    case 'laptop': return Icons.laptop_mac;
+    case 'headphones': return Icons.headphones;
+    case 'beach': return Icons.beach_access;
+    case 'travel': return Icons.flight_takeoff;
+    case 'gift': return Icons.card_giftcard;
+    case 'home': return Icons.home_outlined;
+    case 'car': return Icons.directions_car;
+    case 'ring': return Icons.favorite;
+    case 'baby': return Icons.child_care;
+    case 'education': return Icons.school;
+    case 'emergency': return Icons.shield_outlined;
+    // Legacy emoji fallbacks
+    case '📱': return Icons.smartphone;
+    case '💻': return Icons.laptop_mac;
+    case '🎧': return Icons.headphones;
+    case '🎯': return Icons.flag_outlined;
+    default: return Icons.flag_outlined;
+  }
+}
+
+class _IconChoice {
+  final String key;
+  final IconData icon;
+  final String label;
+  const _IconChoice(this.key, this.icon, this.label);
+}
+
 class SavingsSetupScreen extends StatefulWidget {
   const SavingsSetupScreen({super.key});
 
@@ -15,12 +48,51 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
   final _nameController = TextEditingController();
   final _amountController = TextEditingController();
   int _roundupLevel = 10;
-  String _selectedIcon = '📱';
+  String _selectedIconKey = 'phone';
 
-  final List<String> _iconChoices = [
-    '📱', '💻', '🎧', '🏖️', '✈️', '🎁',
-    '🏠', '🚗', '💍', '👶', '🎓', '🛡️',
+  // Stable string keys stored in backend; icons displayed in UI
+  static const List<_IconChoice> _iconChoices = [
+    _IconChoice('phone', Icons.smartphone, 'Phone'),
+    _IconChoice('laptop', Icons.laptop_mac, 'Laptop'),
+    _IconChoice('headphones', Icons.headphones, 'Audio'),
+    _IconChoice('beach', Icons.beach_access, 'Beach'),
+    _IconChoice('travel', Icons.flight_takeoff, 'Travel'),
+    _IconChoice('gift', Icons.card_giftcard, 'Gift'),
+    _IconChoice('home', Icons.home_outlined, 'Home'),
+    _IconChoice('car', Icons.directions_car, 'Car'),
+    _IconChoice('ring', Icons.favorite, 'Wedding'),
+    _IconChoice('baby', Icons.child_care, 'Baby'),
+    _IconChoice('education', Icons.school, 'Education'),
+    _IconChoice('emergency', Icons.shield_outlined, 'Emergency'),
   ];
+
+  /// Map a stored icon key/emoji to an IconData for display
+  static IconData iconForKey(String key) {
+    // Match by new stable key first
+    for (final choice in _iconChoices) {
+      if (choice.key == key) return choice.icon;
+    }
+    // Fallback: legacy emoji-based keys → nearest Material icon
+    switch (key) {
+      case '📱': return Icons.smartphone;
+      case '💻': return Icons.laptop_mac;
+      case '🎧': return Icons.headphones;
+      case '🏖️':
+      case '🏖': return Icons.beach_access;
+      case '✈️':
+      case '✈': return Icons.flight_takeoff;
+      case '🎁': return Icons.card_giftcard;
+      case '🏠': return Icons.home_outlined;
+      case '🚗': return Icons.directions_car;
+      case '💍': return Icons.favorite;
+      case '👶': return Icons.child_care;
+      case '🎓': return Icons.school;
+      case '🛡️':
+      case '🛡': return Icons.shield_outlined;
+      case '🎯': return Icons.flag_outlined;
+      default: return Icons.flag_outlined;
+    }
+  }
 
   @override
   void initState() {
@@ -30,7 +102,13 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
       _nameController.text = summary!.goal!.name;
       _amountController.text = summary.goal!.target.toStringAsFixed(0);
       _roundupLevel = summary.goal!.roundupLevel;
-      _selectedIcon = summary.goal!.icon;
+      // If existing goal has a legacy emoji, keep it as-is; else use key match
+      final storedIcon = summary.goal!.icon;
+      final matched = _iconChoices.firstWhere(
+        (c) => c.key == storedIcon,
+        orElse: () => _iconChoices.first,
+      );
+      _selectedIconKey = matched.key;
     }
   }
 
@@ -44,31 +122,31 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
   Future<void> _saveGoal() async {
     final name = _nameController.text.trim();
     final amountStr = _amountController.text.trim();
-    
+
     if (name.isEmpty) {
       _showError('Please enter a goal name');
       return;
     }
-    
+
     final amount = double.tryParse(amountStr);
     if (amount == null || amount <= 0) {
       _showError('Please enter a valid amount');
       return;
     }
-    
+
     final provider = context.read<SavingsProvider>();
     final success = await provider.createGoal(
       goalName: name,
       goalAmount: amount,
       roundupLevel: _roundupLevel,
-      icon: _selectedIcon,
+      icon: _selectedIconKey,
     );
-    
+
     if (success && mounted) {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('🎉 Goal saved! Processing your transactions...'),
+          content: Text('Goal saved. Processing your transactions...'),
           backgroundColor: AppColors.success,
         ),
       );
@@ -105,7 +183,8 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Delete',
-                style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                style: TextStyle(
+                    color: AppColors.error, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -128,7 +207,8 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
         title: Text(
           isEditing ? 'Edit Goal' : 'Create Goal',
           style: const TextStyle(
-            color: AppColors.textPrimary, fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
           ),
         ),
         leading: IconButton(
@@ -171,28 +251,38 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _iconChoices.map((icon) => GestureDetector(
-                      onTap: () => setState(() => _selectedIcon = icon),
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: _selectedIcon == icon
-                              ? AppColors.primary.withOpacity(0.15)
-                              : AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: _selectedIcon == icon
-                                ? AppColors.primary
-                                : AppColors.border,
-                            width: _selectedIcon == icon ? 2 : 1,
+                    children: _iconChoices.map((choice) {
+                      final isSelected = _selectedIconKey == choice.key;
+                      return GestureDetector(
+                        onTap: () =>
+                            setState(() => _selectedIconKey = choice.key),
+                        child: Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? AppColors.primary.withOpacity(0.15)
+                                : AppColors.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                              width: isSelected ? 2 : 1,
+                            ),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              choice.icon,
+                              size: 28,
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
+                            ),
                           ),
                         ),
-                        child: Center(
-                          child: Text(icon, style: const TextStyle(fontSize: 28)),
-                        ),
-                      ),
-                    )).toList(),
+                      );
+                    }).toList(),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -224,7 +314,7 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
                         fontSize: 20,
                         fontWeight: FontWeight.bold),
                     decoration: InputDecoration(
-                      prefixText: '₹ ',
+                      prefixText: '\u20B9 ',
                       prefixStyle: const TextStyle(
                           color: AppColors.textPrimary, fontSize: 20),
                       hintText: '80000',
@@ -246,11 +336,14 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
                       final isSelected = _roundupLevel == level;
                       return Expanded(
                         child: Padding(
-                          padding: EdgeInsets.only(right: level == 100 ? 0 : 8),
+                          padding:
+                              EdgeInsets.only(right: level == 100 ? 0 : 8),
                           child: GestureDetector(
-                            onTap: () => setState(() => _roundupLevel = level),
+                            onTap: () =>
+                                setState(() => _roundupLevel = level),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 16),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? AppColors.primary
@@ -264,7 +357,7 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
                               ),
                               child: Center(
                                 child: Text(
-                                  '₹$level',
+                                  '\u20B9$level',
                                   style: TextStyle(
                                     color: isSelected
                                         ? AppColors.textOnPrimary
@@ -321,7 +414,8 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
                     child: Text(
                       isEditing ? 'Save Changes' : 'Create Goal',
                       style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
@@ -355,11 +449,11 @@ class _SavingsSetupScreenState extends State<SavingsSetupScreen> {
   String _levelExplainer(int level) {
     switch (level) {
       case 10:
-        return 'Small round-ups. ₹47 → ₹50 (saves ₹3). Best for daily transactions.';
+        return 'Small round-ups. \u20B947 -> \u20B950 (saves \u20B93). Best for daily transactions.';
       case 50:
-        return 'Medium round-ups. ₹120 → ₹150 (saves ₹30). Balanced saving.';
+        return 'Medium round-ups. \u20B9120 -> \u20B9150 (saves \u20B930). Balanced saving.';
       case 100:
-        return 'Big round-ups. ₹340 → ₹400 (saves ₹60). Aggressive saving.';
+        return 'Big round-ups. \u20B9340 -> \u20B9400 (saves \u20B960). Aggressive saving.';
       default:
         return '';
     }
