@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../constants/app_colors.dart';
+import '../../constants/app_motion.dart';
 import '../../constants/app_strings.dart';
 import '../../providers/auth_provider.dart';
 import '../home_screen.dart';
@@ -55,7 +56,7 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => destination),
+      AppRoute(builder: (_) => destination),
     );
   }
 

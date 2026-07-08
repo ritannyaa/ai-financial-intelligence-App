@@ -1,4 +1,5 @@
 class HealthScoreModel {
+  final bool needsIncome;
   final double score;
   final String label;
   final String emoji;
@@ -8,6 +9,7 @@ class HealthScoreModel {
   final int subscriptionsFound;
 
   const HealthScoreModel({
+    this.needsIncome = false,
     required this.score,
     required this.label,
     required this.emoji,
@@ -19,6 +21,7 @@ class HealthScoreModel {
 
   factory HealthScoreModel.fromJson(Map<String, dynamic> json) {
     return HealthScoreModel(
+      needsIncome: json['needs_income'] == true,
       score: (json['score'] as num?)?.toDouble() ?? 0.0,
       label: json['label']?.toString() ?? 'Unknown',
       emoji: json['emoji']?.toString() ?? '❓',

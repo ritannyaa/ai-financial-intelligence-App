@@ -2,7 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_motion.dart';
+import '../constants/app_spacing.dart';
 import '../providers/chat_provider.dart';
+import '../widgets/glass_container.dart';
+import '../widgets/glass_icon_button.dart';
+
+class _Prompt {
+  final IconData icon;
+  final String text;
+  const _Prompt(this.icon, this.text);
+}
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -15,11 +25,11 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
-  static const List<String> _suggestions = [
-    "How can I save more?",
-    "Is my budget realistic?",
-    "How much emergency fund do I need?",
-    "Should I cancel any subscriptions?",
+  static const List<_Prompt> _prompts = [
+    _Prompt(Icons.savings_outlined, 'How can I save more?'),
+    _Prompt(Icons.account_balance_wallet_outlined, 'Is my budget realistic?'),
+    _Prompt(Icons.shield_outlined, 'How much emergency fund do I need?'),
+    _Prompt(Icons.autorenew, 'Should I cancel any subscriptions?'),
   ];
 
   void _scrollToEnd() {
@@ -52,98 +62,233 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.close, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGradient,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.auto_awesome,
-                color: Colors.white,
-                size: 18,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Finance Assistant',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  'Powered by AI',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.textSecondary),
-            tooltip: 'New chat',
-            onPressed: () => context.read<ChatProvider>().clear(),
-          ),
-        ],
-      ),
-      body: Consumer<ChatProvider>(
-        builder: (context, chat, _) {
-          _scrollToEnd();
-          return Column(
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.backgroundGlow),
+        child: SafeArea(
+          child: Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg, Spacing.md, Spacing.lg, Spacing.sm),
+                child: Row(
+                  children: [
+                    GlassIconButton(
+                      icon: Icons.close_rounded,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                    Spacing.hMd,
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: const BoxDecoration(
+                        gradient: AppColors.primaryGradient,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.auto_awesome,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                    Spacing.hSm,
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Finance Assistant',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Powered by AI',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    GlassIconButton(
+                      icon: Icons.refresh_rounded,
+                      onTap: () => context.read<ChatProvider>().clear(),
+                    ),
+                  ],
+                ),
+              ),
               Expanded(
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  itemCount:
-                      chat.messages.length + (chat.isSending ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index == chat.messages.length && chat.isSending) {
-                      return const _TypingBubble();
-                    }
-                    return _MessageBubble(message: chat.messages[index]);
+                child: Consumer<ChatProvider>(
+                  builder: (context, chat, _) {
+                    _scrollToEnd();
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: chat.messages.isEmpty
+                              ? _WelcomeState(
+                                  prompts: _prompts,
+                                  onTap: _handleSend,
+                                )
+                              : ListView.builder(
+                                  controller: _scrollController,
+                                  padding: const EdgeInsets.fromLTRB(
+                                      16, 12, 16, 12),
+                                  itemCount: chat.messages.length +
+                                      (chat.isSending ? 1 : 0),
+                                  itemBuilder: (context, index) {
+                                    if (index == chat.messages.length &&
+                                        chat.isSending) {
+                                      return const _TypingBubble();
+                                    }
+                                    return _MessageBubble(
+                                        message: chat.messages[index]);
+                                  },
+                                ),
+                        ),
+                        if (chat.messages.isNotEmpty &&
+                            chat.messages.length <= 1)
+                          _SuggestionChips(
+                            prompts: _prompts,
+                            onTap: _handleSend,
+                          ),
+                        _InputBar(
+                          controller: _controller,
+                          isSending: chat.isSending,
+                          onSend: _handleSend,
+                        ),
+                      ],
+                    );
                   },
                 ),
               ),
-              if (chat.messages.length <= 1)
-                _SuggestionChips(
-                  suggestions: _suggestions,
-                  onTap: _handleSend,
-                ),
-              _InputBar(
-                controller: _controller,
-                isSending: chat.isSending,
-                onSend: _handleSend,
-              ),
             ],
-          );
-        },
+          ),
+        ),
       ),
     );
   }
 }
 
 // ==========================================================
-// MESSAGE BUBBLE
+// WELCOME STATE — shown before the first message
+// ==========================================================
+class _WelcomeState extends StatelessWidget {
+  final List<_Prompt> prompts;
+  final ValueChanged<String> onTap;
+
+  const _WelcomeState({required this.prompts, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGradient,
+              shape: BoxShape.circle,
+              boxShadow:
+                  AppShadows.coloredGlow(AppColors.primary, opacity: 0.3),
+            ),
+            child: const Icon(Icons.auto_awesome,
+                color: Colors.white, size: 32),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Ask me anything about\nyour finances',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'I can see your transactions, budget, and savings\nto give personalized advice.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 28),
+          for (int i = 0; i < prompts.length; i += 2) ...[
+            Row(
+              children: [
+                Expanded(child: _PromptCard(prompt: prompts[i], onTap: onTap)),
+                if (i + 1 < prompts.length) ...[
+                  Spacing.hMd,
+                  Expanded(
+                      child:
+                          _PromptCard(prompt: prompts[i + 1], onTap: onTap)),
+                ],
+              ],
+            ),
+            if (i + 2 < prompts.length) Spacing.vMd,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PromptCard extends StatelessWidget {
+  final _Prompt prompt;
+  final ValueChanged<String> onTap;
+
+  const _PromptCard({required this.prompt, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: () => onTap(prompt.text),
+      child: GlassContainer(
+        color: AppColors.primary,
+        borderRadius: Radii.lgAll,
+        blurSigma: 12,
+        tintOpacityStart: 0.10,
+        tintOpacityEnd: 0.03,
+        borderOpacity: 0.16,
+        padding: const EdgeInsets.all(14),
+        child: SizedBox(
+          height: 92,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Icon(prompt.icon, color: AppColors.primary, size: 20),
+              Text(
+                prompt.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================================
+// MESSAGE BUBBLE — user stays solid ("mine"), AI is glass
+// (a machine's words, ethereal) — a deliberate role cue, not
+// just decoration.
 // ==========================================================
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
@@ -153,6 +298,13 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == ChatRole.user;
+    final bubbleRadius = BorderRadius.only(
+      topLeft: const Radius.circular(16),
+      topRight: const Radius.circular(16),
+      bottomLeft: Radius.circular(isUser ? 16 : 4),
+      bottomRight: Radius.circular(isUser ? 4 : 16),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -164,7 +316,7 @@ class _MessageBubble extends StatelessWidget {
             Container(
               width: 30,
               height: 30,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 gradient: AppColors.primaryGradient,
                 shape: BoxShape.circle,
               ),
@@ -177,31 +329,41 @@ class _MessageBubble extends StatelessWidget {
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isUser
-                    ? AppColors.primary
-                    : AppColors.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(16),
-                  topRight: const Radius.circular(16),
-                  bottomLeft: Radius.circular(isUser ? 16 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 16),
-                ),
-              ),
-              child: Text(
-                message.text,
-                style: TextStyle(
-                  color: isUser
-                      ? AppColors.textOnPrimary
-                      : AppColors.textPrimary,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
-              ),
-            ),
+            child: isUser
+                ? Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: bubbleRadius,
+                    ),
+                    child: Text(
+                      message.text,
+                      style: const TextStyle(
+                        color: AppColors.textOnPrimary,
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
+                    ),
+                  )
+                : GlassContainer(
+                    color: AppColors.primary,
+                    borderRadius: bubbleRadius,
+                    blurSigma: 10,
+                    tintOpacityStart: 0.08,
+                    tintOpacityEnd: 0.03,
+                    borderOpacity: 0.12,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    child: Text(
+                      message.text,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -248,7 +410,7 @@ class _TypingBubbleState extends State<_TypingBubble>
           Container(
             width: 30,
             height: 30,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: AppColors.primaryGradient,
               shape: BoxShape.circle,
             ),
@@ -259,13 +421,20 @@ class _TypingBubbleState extends State<_TypingBubble>
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(16),
+          GlassContainer(
+            color: AppColors.primary,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(16),
+              topRight: Radius.circular(16),
+              bottomRight: Radius.circular(16),
+              bottomLeft: Radius.circular(4),
             ),
+            blurSigma: 10,
+            tintOpacityStart: 0.08,
+            tintOpacityEnd: 0.03,
+            borderOpacity: 0.12,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
@@ -300,14 +469,15 @@ class _TypingBubbleState extends State<_TypingBubble>
 }
 
 // ==========================================================
-// SUGGESTION CHIPS
+// SUGGESTION CHIPS — compact strip once the conversation
+// has started (the full prompt grid only shows pre-first-message)
 // ==========================================================
 class _SuggestionChips extends StatelessWidget {
-  final List<String> suggestions;
+  final List<_Prompt> prompts;
   final ValueChanged<String> onTap;
 
   const _SuggestionChips({
-    required this.suggestions,
+    required this.prompts,
     required this.onTap,
   });
 
@@ -318,22 +488,36 @@ class _SuggestionChips extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: suggestions
-              .map((s) => Padding(
+          children: prompts
+              .map((p) => Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ActionChip(
-                      label: Text(s),
-                      labelStyle: const TextStyle(
+                    child: PressableScale(
+                      onTap: () => onTap(p.text),
+                      child: GlassContainer(
                         color: AppColors.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        borderRadius: Radii.pillAll,
+                        blurSigma: 10,
+                        tintOpacityStart: 0.14,
+                        tintOpacityEnd: 0.05,
+                        borderOpacity: 0.25,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(p.icon, size: 13, color: AppColors.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              p.text,
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      backgroundColor:
-                          AppColors.primary.withOpacity(0.10),
-                      side: BorderSide(
-                        color: AppColors.primary.withOpacity(0.3),
-                      ),
-                      onPressed: () => onTap(s),
                     ),
                   ))
               .toList(),
@@ -344,7 +528,7 @@ class _SuggestionChips extends StatelessWidget {
 }
 
 // ==========================================================
-// INPUT BAR
+// INPUT BAR — frosted floating dock
 // ==========================================================
 class _InputBar extends StatelessWidget {
   final TextEditingController controller;
@@ -362,13 +546,13 @@ class _InputBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: AppColors.background,
           border: Border(
             top: BorderSide(
-              color: AppColors.divider.withOpacity(0.4),
-              width: 0.5,
+              color: AppColors.divider.withOpacity(0.6),
+              width: 1,
             ),
           ),
         ),
@@ -426,7 +610,7 @@ class _SendButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return PressableScale(
       onTap: enabled ? onTap : null,
       child: Container(
         width: 44,

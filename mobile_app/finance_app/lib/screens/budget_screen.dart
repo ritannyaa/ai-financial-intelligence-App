@@ -1,12 +1,26 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_motion.dart';
+import '../constants/app_spacing.dart';
+import '../constants/app_text.dart';
 import '../providers/budget_provider.dart';
 import '../providers/subscription_provider.dart';
+import '../providers/savings_provider.dart';
 import '../models/budget_model.dart';
 import '../models/subscription_model.dart';
 import '../services/notification_service.dart';
+import '../services/reminder_preferences_service.dart';
+import '../widgets/animated_number.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/glass_container.dart';
+import '../widgets/glass_icon_button.dart';
+import '../widgets/shimmer.dart';
+import '../widgets/skeleton.dart';
 import 'budget_setup_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
@@ -30,97 +44,131 @@ class _BudgetScreenState extends State<BudgetScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        title: const Text(
-          'Budget & Subscriptions',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.textPrimary),
-            onPressed: () {
-              context.read<BudgetProvider>().fetchStatus();
-              context.read<SubscriptionProvider>().fetchAll();
-            },
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ============ BUDGET SECTION ============
-            Consumer<BudgetProvider>(
-              builder: (context, provider, _) {
-                if (provider.isLoading) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(40),
-                      child: CircularProgressIndicator(color: AppColors.primary),
-                    ),
-                  );
-                }
-
-                if (!provider.hasBudget) {
-                  return _BudgetEmptyState();
-                }
-
-                return _BudgetSection(status: provider.status!);
-              },
-            ),
-            
-            const SizedBox(height: 32),
-            
-            // ============ DIVIDER ============
-            Container(
-              height: 1,
-              color: AppColors.divider,
-            ),
-            
-            const SizedBox(height: 32),
-            
-            // ============ SUBSCRIPTIONS SECTION ============
-            _SectionHeader(
-              title: 'Subscription Killer',
-              subtitle: 'AI-powered recurring payment manager',
-            ),
-            const SizedBox(height: 16),
-            
-            Consumer<SubscriptionProvider>(
-              builder: (context, provider, _) {
-                if (provider.isLoading) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(40),
-                      child: CircularProgressIndicator(color: AppColors.primary),
-                    ),
-                  );
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.backgroundGlow),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg, Spacing.md, Spacing.lg, Spacing.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    _SavingsCard(savings: provider.savings),
-                    const SizedBox(height: 16),
-                    if (provider.activeSubscriptions.isEmpty &&
-                        provider.cancelledSubscriptions.isEmpty)
-                      _SubscriptionEmptyState(
-                        onDetect: () => provider.detectSubscriptions(),
-                        isDetecting: provider.isDetecting,
-                      )
-                    else
-                      _SubscriptionsList(provider: provider),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Budget', style: AppText.h1),
+                          SizedBox(height: 2),
+                          Text(
+                            'Spending limits & subscriptions',
+                            style: AppText.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                    GlassIconButton(
+                      icon: Icons.refresh_rounded,
+                      onTap: () {
+                        context.read<BudgetProvider>().fetchStatus();
+                        context.read<SubscriptionProvider>().fetchAll();
+                      },
+                    ),
                   ],
-                );
-              },
-            ),
-          ],
+                ),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                      16, 8, 16, Spacing.navBarClearance(context)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ============ BUDGET SECTION ============
+                      Consumer<BudgetProvider>(
+                        builder: (context, provider, _) {
+                          if (provider.isLoading) {
+                            return const _BudgetSkeleton();
+                          }
+
+                          if (!provider.hasBudget) {
+                            return _BudgetEmptyState();
+                          }
+
+                          return _BudgetSection(status: provider.status!);
+                        },
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // ============ DIVIDER ============
+                      Container(
+                        height: 1,
+                        color: AppColors.divider,
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // ============ NOTIFICATION PREFERENCES SECTION ============
+                      const _SectionHeader(
+                        title: 'Notification Preferences',
+                        subtitle: 'Milestones & reminders, your way',
+                        showMenu: false,
+                      ),
+                      const SizedBox(height: 16),
+
+                      const _NotificationPreferencesCard(),
+
+                      const SizedBox(height: 32),
+
+                      // ============ DIVIDER ============
+                      Container(
+                        height: 1,
+                        color: AppColors.divider,
+                      ),
+
+                      const SizedBox(height: 32),
+
+                      // ============ SUBSCRIPTIONS SECTION ============
+                      const _SectionHeader(
+                        title: 'Subscription Killer',
+                        subtitle: 'AI-powered recurring payment manager',
+                      ),
+                      const SizedBox(height: 16),
+
+                      Consumer<SubscriptionProvider>(
+                        builder: (context, provider, _) {
+                          if (provider.isLoading) {
+                            return const _SubscriptionsSkeleton();
+                          }
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _SavingsCard(savings: provider.savings),
+                              const SizedBox(height: 16),
+                              if (provider.activeSubscriptions.isEmpty &&
+                                  provider.cancelledSubscriptions.isEmpty)
+                                _SubscriptionEmptyState(
+                                  onDetect: () =>
+                                      provider.detectSubscriptions(),
+                                  isDetecting: provider.isDetecting,
+                                )
+                              else
+                                _SubscriptionsList(provider: provider),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -132,12 +180,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
 class _BudgetEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.lgAll,
+      blurSigma: 16,
+      tintOpacityStart: 0.12,
+      tintOpacityEnd: 0.04,
+      borderOpacity: 0.16,
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Column(
         children: [
           Container(
@@ -171,7 +221,7 @@ class _BudgetEmptyState extends StatelessWidget {
             child: ElevatedButton.icon(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const BudgetSetupScreen()),
+                AppRoute(builder: (_) => const BudgetSetupScreen()),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -188,6 +238,152 @@ class _BudgetEmptyState extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _BudgetSkeleton extends StatelessWidget {
+  const _BudgetSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              SkeletonBox(width: 140, height: 22),
+              SkeletonBox(width: 50, height: 16),
+            ],
+          ),
+          Spacing.vSm,
+          const SkeletonBox(width: 200, height: 13),
+          Spacing.vLg,
+          const SkeletonCard(
+            borderRadius: Radii.xlAll,
+            padding: EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonBox(width: 100, height: 11),
+                Spacing.vMd,
+                SkeletonBox(width: 140, height: 32),
+                Spacing.vLg,
+                SkeletonBox(height: 10, borderRadius: Radii.smAll),
+                Spacing.vLg,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    SkeletonBox(width: 120, height: 14),
+                    SkeletonBox(width: 90, height: 14),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Spacing.vLg,
+          const SkeletonBox(width: 100, height: 16),
+          Spacing.vMd,
+          ...List.generate(
+            3,
+            (i) => const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: SkeletonCard(
+                padding: EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SkeletonBox(width: 90, height: 14),
+                        Spacer(),
+                        SkeletonBox(width: 60, height: 14),
+                      ],
+                    ),
+                    Spacing.vSm,
+                    SkeletonBox(height: 6, borderRadius: Radii.xsAll),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SubscriptionsSkeleton extends StatelessWidget {
+  const _SubscriptionsSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SkeletonCard(
+            borderRadius: Radii.xlAll,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SkeletonBox(width: 160, height: 11),
+                Spacing.vSm,
+                const SkeletonBox(width: 130, height: 34),
+                Spacing.vLg,
+                Row(
+                  children: [
+                    Expanded(child: _statBone()),
+                    Expanded(child: _statBone()),
+                    Expanded(child: _statBone()),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Spacing.vLg,
+          ...List.generate(
+            2,
+            (i) => const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: SkeletonCard(
+                padding: EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    SkeletonCircle(size: 24),
+                    Spacing.hMd,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SkeletonBox(width: 100, height: 13),
+                          Spacing.vXs,
+                          SkeletonBox(width: 70, height: 11),
+                        ],
+                      ),
+                    ),
+                    SkeletonBox(width: 50, height: 14),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _statBone() {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SkeletonBox(width: 30, height: 16),
+        Spacing.vXs,
+        SkeletonBox(width: 50, height: 10),
+      ],
     );
   }
 }
@@ -216,7 +412,7 @@ class _BudgetSection extends StatelessWidget {
             TextButton.icon(
               onPressed: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const BudgetSetupScreen()),
+                AppRoute(builder: (_) => const BudgetSetupScreen()),
               ),
               icon: const Icon(Icons.edit, size: 16, color: AppColors.primary),
               label: const Text('Edit',
@@ -264,12 +460,15 @@ class _TotalBudgetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.xlAll,
+      blurSigma: 20,
+      tintOpacityStart: 0.30,
+      tintOpacityEnd: 0.10,
+      borderOpacity: 0.18,
+      boxShadow: AppShadows.coloredGlow(AppColors.primary, opacity: 0.12),
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -286,10 +485,11 @@ class _TotalBudgetCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                '₹${total.spent.toStringAsFixed(0)}',
+              AnimatedNumber(
+                value: total.spent,
+                formatter: (v) => '₹${v.toStringAsFixed(0)}',
                 style: const TextStyle(
-                  color: AppColors.textOnPrimary,
+                  color: AppColors.textPrimary,
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
                 ),
@@ -298,8 +498,8 @@ class _TotalBudgetCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text(
                   ' / ₹${total.monthlyLimit.toStringAsFixed(0)}',
-                  style: TextStyle(
-                    color: AppColors.textOnPrimary.withOpacity(0.7),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
                     fontSize: 16,
                   ),
                 ),
@@ -307,13 +507,19 @@ class _TotalBudgetCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: (total.percentageUsed / 100).clamp(0.0, 1.0),
-              minHeight: 10,
-              backgroundColor: Colors.white.withOpacity(0.2),
-              valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(
+                begin: 0, end: (total.percentageUsed / 100).clamp(0.0, 1.0)),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedProgress, _) => ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: animatedProgress,
+                minHeight: 10,
+                backgroundColor: Colors.white.withOpacity(0.2),
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -327,7 +533,7 @@ class _TotalBudgetCard extends StatelessWidget {
                   Text(
                     total.statusMessage,
                     style: const TextStyle(
-                      color: AppColors.textOnPrimary,
+                      color: AppColors.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -336,7 +542,7 @@ class _TotalBudgetCard extends StatelessWidget {
               Text(
                 'Safe: ₹${total.dailySafeLimit.toStringAsFixed(0)}/day',
                 style: const TextStyle(
-                  color: AppColors.textOnPrimary,
+                  color: AppColors.textPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -377,14 +583,17 @@ class _CategoryBudgetCard extends StatelessWidget {
     final categoryName = category.category[0].toUpperCase() +
         category.category.substring(1);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GlassContainer(
+        color: AppColors.primary,
+        borderRadius: Radii.mdAll,
+        blurSigma: 8,
+        tintOpacityStart: 0.06,
+        tintOpacityEnd: 0.02,
+        borderOpacity: 0.10,
+        padding: const EdgeInsets.all(14),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -400,8 +609,10 @@ class _CategoryBudgetCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                '₹${category.spent.toStringAsFixed(0)}/${category.monthlyLimit.toStringAsFixed(0)}',
+              AnimatedNumber(
+                value: category.spent,
+                formatter: (v) =>
+                    '₹${v.toStringAsFixed(0)}/${category.monthlyLimit.toStringAsFixed(0)}',
                 style: TextStyle(
                   color: _progressColor,
                   fontWeight: FontWeight.bold,
@@ -410,16 +621,23 @@ class _CategoryBudgetCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: (category.percentageUsed / 100).clamp(0.0, 1.0),
-              minHeight: 6,
-              backgroundColor: AppColors.elevated,
-              valueColor: AlwaysStoppedAnimation<Color>(_progressColor),
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(
+                begin: 0, end: (category.percentageUsed / 100).clamp(0.0, 1.0)),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, animatedProgress, _) => ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: animatedProgress,
+                minHeight: 6,
+                backgroundColor: AppColors.elevated,
+                valueColor: AlwaysStoppedAnimation<Color>(_progressColor),
+              ),
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -430,8 +648,13 @@ class _CategoryBudgetCard extends StatelessWidget {
 class _SectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
+  final bool showMenu;
 
-  const _SectionHeader({required this.title, required this.subtitle});
+  const _SectionHeader({
+    required this.title,
+    required this.subtitle,
+    this.showMenu = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -461,60 +684,27 @@ class _SectionHeader extends StatelessWidget {
             ],
           ),
         ),
-        Builder(
+        if (showMenu) Builder(
           builder: (context) => PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, color: AppColors.textPrimary),
             color: AppColors.surface,
             onSelected: (value) async {
-              if (value == 'test') {
-                await NotificationService.showTestNotification();
+              if (value == 'sms_demo') {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Test notification sent'),
-                      backgroundColor: AppColors.success,
-                    ),
-                  );
+                  AppSnackBar.info(context, 'Simulating incoming SMS alerts...');
                 }
-              } else if (value == 'reminders') {
-                final provider = context.read<SubscriptionProvider>();
-                await provider.fetchAll();
-                final count = await NotificationService.sendAllPendingReminders(
-                  provider.activeSubscriptions,
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(count > 0
-                          ? '📩 Sent $count reminders'
-                          : 'No subscriptions due in next 7 days'),
-                      backgroundColor: AppColors.primary,
-                    ),
-                  );
-                }
+                await NotificationService.simulateSmsBatch();
               }
             },
             itemBuilder: (context) => [
               const PopupMenuItem(
-                value: 'test',
+                value: 'sms_demo',
                 child: Row(
                   children: [
-                    Icon(Icons.notifications_active,
-                        color: AppColors.primary, size: 18),
+                    Icon(Icons.sms_outlined,
+                        color: AppColors.gold, size: 18),
                     SizedBox(width: 12),
-                    Text('Test Notification',
-                        style: TextStyle(color: AppColors.textPrimary)),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
-                value: 'reminders',
-                child: Row(
-                  children: [
-                    Icon(Icons.schedule,
-                        color: AppColors.warning, size: 18),
-                    SizedBox(width: 12),
-                    Text('Send Reminders',
+                    Text('Simulate SMS Import',
                         style: TextStyle(color: AppColors.textPrimary)),
                   ],
                 ),
@@ -534,12 +724,15 @@ class _SavingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.xlAll,
+      blurSigma: 20,
+      tintOpacityStart: 0.30,
+      tintOpacityEnd: 0.10,
+      borderOpacity: 0.18,
+      boxShadow: AppShadows.coloredGlow(AppColors.primary, opacity: 0.12),
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -553,10 +746,11 @@ class _SavingsCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            '₹${savings.monthlyActive.toStringAsFixed(0)}',
+          AnimatedNumber(
+            value: savings.monthlyActive,
+            formatter: (v) => '₹${v.toStringAsFixed(0)}',
             style: const TextStyle(
-              color: AppColors.textOnPrimary,
+              color: AppColors.textPrimary,
               fontSize: 36,
               fontWeight: FontWeight.bold,
             ),
@@ -564,9 +758,27 @@ class _SavingsCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: _Stat(label: 'Active', value: '${savings.totalActive}')),
-              Expanded(child: _Stat(label: 'Cancelled', value: '${savings.totalCancelled}')),
-              Expanded(child: _Stat(label: 'Saved/year', value: '₹${savings.annualSavings.toStringAsFixed(0)}')),
+              Expanded(
+                child: _Stat(
+                  label: 'Active',
+                  value: savings.totalActive.toDouble(),
+                  formatter: (v) => v.toStringAsFixed(0),
+                ),
+              ),
+              Expanded(
+                child: _Stat(
+                  label: 'Cancelled',
+                  value: savings.totalCancelled.toDouble(),
+                  formatter: (v) => v.toStringAsFixed(0),
+                ),
+              ),
+              Expanded(
+                child: _Stat(
+                  label: 'Saved/year',
+                  value: savings.annualSavings,
+                  formatter: (v) => '₹${v.toStringAsFixed(0)}',
+                ),
+              ),
             ],
           ),
         ],
@@ -577,27 +789,33 @@ class _SavingsCard extends StatelessWidget {
 
 class _Stat extends StatelessWidget {
   final String label;
-  final String value;
+  final double value;
+  final String Function(double) formatter;
 
-  const _Stat({required this.label, required this.value});
+  const _Stat({
+    required this.label,
+    required this.value,
+    required this.formatter,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
+        AnimatedNumber(
+          value: value,
+          formatter: formatter,
           style: const TextStyle(
-            color: AppColors.textOnPrimary,
+            color: AppColors.textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
         ),
         Text(
           label,
-          style: TextStyle(
-            color: AppColors.textOnPrimary.withOpacity(0.7),
+          style: const TextStyle(
+            color: AppColors.textSecondary,
             fontSize: 11,
           ),
         ),
@@ -614,12 +832,14 @@ class _SubscriptionEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.lgAll,
+      blurSigma: 16,
+      tintOpacityStart: 0.12,
+      tintOpacityEnd: 0.04,
+      borderOpacity: 0.16,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Column(
         children: [
           const Icon(Icons.refresh, color: AppColors.primary, size: 40),
@@ -702,7 +922,7 @@ class _SubscriptionsList extends StatelessWidget {
         ),
         if (provider.cancelledSubscriptions.isNotEmpty) ...[
           const SizedBox(height: 16),
-          GestureDetector(
+          PressableScale(
             onTap: provider.toggleShowCancelled,
             child: Row(
               children: [
@@ -807,12 +1027,7 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
     if (confirm == true) {
       await widget.provider.cancelSubscription(widget.subscription.id);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Cancelled ${widget.subscription.displayName}'),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        AppSnackBar.success(context, 'Cancelled ${widget.subscription.displayName}');
       }
     }
   }
@@ -821,17 +1036,7 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
   Widget build(BuildContext context) {
     final sub = widget.subscription;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: sub.isCancelled
-            ? Border.all(color: AppColors.error.withOpacity(0.3))
-            : null,
-      ),
-      child: Column(
+    final content = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -965,6 +1170,557 @@ class _SubscriptionCardState extends State<_SubscriptionCard> {
             ],
           ),
         ],
+      );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: sub.isCancelled
+          ? Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.error.withOpacity(0.3)),
+              ),
+              child: content,
+            )
+          : GlassContainer(
+              color: AppColors.primary,
+              borderRadius: Radii.mdAll,
+              blurSigma: 8,
+              tintOpacityStart: 0.06,
+              tintOpacityEnd: 0.02,
+              borderOpacity: 0.10,
+              padding: const EdgeInsets.all(14),
+              child: content,
+            ),
+    );
+  }
+}
+
+// ==========================================================
+// NOTIFICATION PREFERENCES — replaces the old hidden "Test
+// Notification" / "Send Reminders" menu items with a visible section
+// the user can actually customize: a repeating savings milestone
+// alert, and a scheduled daily/weekly/monthly reminder.
+// ==========================================================
+class _NotificationPreferencesCard extends StatefulWidget {
+  const _NotificationPreferencesCard();
+
+  @override
+  State<_NotificationPreferencesCard> createState() =>
+      _NotificationPreferencesCardState();
+}
+
+class _NotificationPreferencesCardState
+    extends State<_NotificationPreferencesCard> {
+  bool _loaded = false;
+
+  bool _milestoneEnabled = false;
+  final _milestoneCtrl = TextEditingController();
+
+  bool _reminderEnabled = false;
+  String _frequency = 'daily';
+  int _hour = 20;
+  int _minute = 0;
+  int _weekday = DateTime.monday;
+  final _dayOfMonthCtrl = TextEditingController(text: '1');
+
+  bool _checkingRenewals = false;
+
+  static const _weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _milestoneCtrl.dispose();
+    _dayOfMonthCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final milestoneEnabled = await ReminderPreferencesService.getMilestoneEnabled();
+    final milestoneAmount = await ReminderPreferencesService.getMilestoneAmount();
+    final reminderEnabled = await ReminderPreferencesService.getReminderEnabled();
+    final frequency = await ReminderPreferencesService.getReminderFrequency();
+    final hour = await ReminderPreferencesService.getReminderHour();
+    final minute = await ReminderPreferencesService.getReminderMinute();
+    final weekday = await ReminderPreferencesService.getReminderWeekday();
+    final dayOfMonth = await ReminderPreferencesService.getReminderDayOfMonth();
+
+    if (!mounted) return;
+    setState(() {
+      _milestoneEnabled = milestoneEnabled;
+      _milestoneCtrl.text = milestoneAmount.toStringAsFixed(0);
+      _reminderEnabled = reminderEnabled;
+      _frequency = frequency;
+      _hour = hour;
+      _minute = minute;
+      _weekday = weekday;
+      _dayOfMonthCtrl.text = dayOfMonth.toString();
+      _loaded = true;
+    });
+  }
+
+  Future<void> _onMilestoneToggle(bool value) async {
+    setState(() => _milestoneEnabled = value);
+    await ReminderPreferencesService.setMilestoneEnabled(value);
+
+    // First-ever enable: arm the baseline at the current total (floored
+    // to the nearest milestone) so switching this on doesn't immediately
+    // fire a burst of notifications backfilling savings already made —
+    // only genuinely new progress from here on out counts.
+    if (value) {
+      final alreadyArmed = await ReminderPreferencesService.getLastMilestoneNotified();
+      final amount = double.tryParse(_milestoneCtrl.text.trim()) ?? 0;
+      if (alreadyArmed == 0 && amount > 0 && mounted) {
+        final currentTotal = context.read<SavingsProvider>().summary?.allTime.totalSaved ?? 0;
+        final floored = currentTotal - (currentTotal % amount);
+        if (floored > 0) {
+          await ReminderPreferencesService.setLastMilestoneNotified(floored);
+        }
+      }
+    }
+  }
+
+  Future<void> _onMilestoneAmountChanged(String text) async {
+    final amount = double.tryParse(text.trim());
+    if (amount != null && amount > 0) {
+      await ReminderPreferencesService.setMilestoneAmount(amount);
+    }
+  }
+
+  Future<void> _onReminderToggle(bool value) async {
+    setState(() => _reminderEnabled = value);
+    if (value) {
+      await _applySchedule();
+    } else {
+      await NotificationService.cancelRecurringReminder();
+    }
+  }
+
+  Future<void> _applySchedule() async {
+    await ReminderPreferencesService.setReminderEnabled(true);
+    await ReminderPreferencesService.setReminderFrequency(_frequency);
+    await ReminderPreferencesService.setReminderTime(_hour, _minute);
+    await ReminderPreferencesService.setReminderWeekday(_weekday);
+    final dayOfMonth = int.tryParse(_dayOfMonthCtrl.text.trim())?.clamp(1, 28) ?? 1;
+    await ReminderPreferencesService.setReminderDayOfMonth(dayOfMonth);
+
+    await NotificationService.scheduleRecurringReminder(
+      frequency: _frequency,
+      hour: _hour,
+      minute: _minute,
+      weekday: _weekday,
+      dayOfMonth: dayOfMonth,
+    );
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _hour, minute: _minute),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppColors.primary,
+              onPrimary: AppColors.textOnPrimary,
+              surface: AppColors.surface,
+              onSurface: AppColors.textPrimary,
+            ),
+            timePickerTheme: TimePickerThemeData(
+              backgroundColor: AppColors.surface.withOpacity(0.72),
+              hourMinuteColor: AppColors.primary.withOpacity(0.16),
+              hourMinuteTextColor: AppColors.textPrimary,
+              hourMinuteShape: RoundedRectangleBorder(
+                borderRadius: Radii.mdAll,
+                side: BorderSide(color: AppColors.primary.withOpacity(0.25)),
+              ),
+              dayPeriodColor: AppColors.primary.withOpacity(0.16),
+              dayPeriodTextColor: AppColors.textPrimary,
+              dayPeriodBorderSide: BorderSide(color: AppColors.primary.withOpacity(0.25)),
+              // Green-tinted glass dial with a gold hand — the same
+              // green+gold pairing used on the nav bar — instead of a
+              // flat near-black disc that barely reads as styled at all.
+              dialBackgroundColor: AppColors.primary.withOpacity(0.12),
+              dialHandColor: AppColors.gold,
+              dialTextColor: WidgetStateColor.resolveWith((states) =>
+                  states.contains(WidgetState.selected)
+                      ? AppColors.textOnPrimary
+                      : AppColors.textPrimary),
+              dialTextStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              entryModeIconColor: AppColors.gold,
+              helpTextStyle: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: Radii.lgAll,
+                side: BorderSide(color: AppColors.gold.withOpacity(0.20)),
+              ),
+              elevation: 0,
+            ),
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: AppColors.gold),
+            ),
+          ),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: child!,
+          ),
+        );
+      },
+    );
+    if (picked == null) return;
+    setState(() {
+      _hour = picked.hour;
+      _minute = picked.minute;
+    });
+    if (_reminderEnabled) await _applySchedule();
+  }
+
+  Future<void> _setFrequency(String frequency) async {
+    setState(() => _frequency = frequency);
+    if (_reminderEnabled) await _applySchedule();
+  }
+
+  Future<void> _setWeekday(int weekday) async {
+    setState(() => _weekday = weekday);
+    if (_reminderEnabled) await _applySchedule();
+  }
+
+  Future<void> _checkRenewalsNow() async {
+    setState(() => _checkingRenewals = true);
+    try {
+      final provider = context.read<SubscriptionProvider>();
+      await provider.fetchAll();
+      final count = await NotificationService.sendAllPendingReminders(
+        provider.activeSubscriptions,
+      );
+      if (mounted) {
+        if (count > 0) {
+          AppSnackBar.success(
+              context, 'Sent $count renewal reminder${count == 1 ? '' : 's'}');
+        } else {
+          AppSnackBar.info(context, 'No subscriptions renewing in the next 7 days');
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _checkingRenewals = false);
+    }
+  }
+
+  String _formatTime(int hour, int minute) {
+    final period = hour >= 12 ? 'PM' : 'AM';
+    final displayHour = hour % 12 == 0 ? 12 : hour % 12;
+    return '$displayHour:${minute.toString().padLeft(2, '0')} $period';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const SizedBox.shrink();
+
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.lgAll,
+      blurSigma: 12,
+      tintOpacityStart: 0.08,
+      tintOpacityEnd: 0.03,
+      borderOpacity: 0.14,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.notifications_active_outlined,
+                  color: AppColors.primary, size: 18),
+              SizedBox(width: 8),
+              Text(
+                'Notification Preferences',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // ---- Savings milestone ----
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Savings Milestone',
+                        style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(
+                      _milestoneEnabled
+                          ? 'Notify every ₹${_milestoneCtrl.text.isEmpty ? '0' : _milestoneCtrl.text} saved'
+                          : 'Get notified as your savings grow',
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _milestoneEnabled,
+                activeColor: AppColors.primary,
+                onChanged: _onMilestoneToggle,
+              ),
+            ],
+          ),
+          if (_milestoneEnabled) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: Radii.smAll,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: TextField(
+                controller: _milestoneCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                onChanged: _onMilestoneAmountChanged,
+                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                decoration: const InputDecoration(
+                  prefixText: '₹ ',
+                  prefixStyle: TextStyle(color: AppColors.textSecondary),
+                  hintText: '500',
+                  hintStyle: TextStyle(color: AppColors.textHint),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 16),
+          Divider(color: AppColors.divider.withOpacity(0.5), height: 1),
+          const SizedBox(height: 16),
+
+          // ---- Recurring reminder ----
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Recurring Reminder',
+                        style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(
+                      _reminderEnabled
+                          ? '${_frequency[0].toUpperCase()}${_frequency.substring(1)} at ${_formatTime(_hour, _minute)}'
+                          : 'A regular nudge to check your budget',
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: _reminderEnabled,
+                activeColor: AppColors.primary,
+                onChanged: _onReminderToggle,
+              ),
+            ],
+          ),
+          if (_reminderEnabled) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                for (final f in ['daily', 'weekly', 'monthly']) ...[
+                  Expanded(child: _FrequencyPill(
+                    label: f[0].toUpperCase() + f.substring(1),
+                    selected: _frequency == f,
+                    onTap: () => _setFrequency(f),
+                  )),
+                  if (f != 'monthly') const SizedBox(width: 8),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            PressableScale(
+              onTap: _pickTime,
+              child: SizedBox(
+                width: double.infinity,
+                child: GlassContainer(
+                  color: AppColors.primary,
+                  borderRadius: Radii.smAll,
+                  blurSigma: 10,
+                  tintOpacityStart: 0.10,
+                  tintOpacityEnd: 0.03,
+                  borderOpacity: 0.18,
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.schedule, color: AppColors.textSecondary, size: 16),
+                      const SizedBox(width: 8),
+                      Text(_formatTime(_hour, _minute),
+                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 13)),
+                      const Spacer(),
+                      const Text('Change',
+                          style: TextStyle(color: AppColors.primary, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (_frequency == 'weekly') ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (int i = 0; i < 7; i++)
+                    _WeekdayChip(
+                      label: _weekdayLabels[i],
+                      selected: _weekday == i + 1,
+                      onTap: () => _setWeekday(i + 1),
+                    ),
+                ],
+              ),
+            ],
+            if (_frequency == 'monthly') ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Day of month:',
+                      style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 56,
+                    child: TextField(
+                      controller: _dayOfMonthCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => _applySchedule(),
+                      style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                        filled: true,
+                        fillColor: AppColors.surface,
+                        border: OutlineInputBorder(
+                          borderRadius: Radii.smAll,
+                          borderSide: const BorderSide(color: AppColors.border),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Text(' (1–28)',
+                      style: TextStyle(color: AppColors.textHint, fontSize: 11)),
+                ],
+              ),
+            ],
+          ],
+
+          const SizedBox(height: 16),
+          Divider(color: AppColors.divider.withOpacity(0.5), height: 1),
+          const SizedBox(height: 12),
+          PressableScale(
+            onTap: _checkingRenewals ? null : _checkRenewalsNow,
+            child: Row(
+              children: [
+                const Icon(Icons.autorenew, color: AppColors.textSecondary, size: 16),
+                const SizedBox(width: 8),
+                Text(
+                  _checkingRenewals ? 'Checking...' : 'Check subscription renewals now',
+                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FrequencyPill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FrequencyPill({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary.withOpacity(0.18) : AppColors.surface,
+          borderRadius: Radii.smAll,
+          border: Border.all(color: selected ? AppColors.primary : AppColors.border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? AppColors.primary : AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekdayChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _WeekdayChip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary.withOpacity(0.18) : AppColors.surface,
+          borderRadius: Radii.pillAll,
+          border: Border.all(color: selected ? AppColors.primary : AppColors.border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? AppColors.primary : AppColors.textSecondary,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

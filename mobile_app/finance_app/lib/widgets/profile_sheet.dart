@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_motion.dart';
+import '../constants/app_spacing.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/welcome_screen.dart';
+import 'glass_container.dart';
 
 class ProfileSheet extends StatelessWidget {
   const ProfileSheet({super.key});
@@ -20,38 +24,61 @@ class ProfileSheet extends StatelessWidget {
   Future<void> _handleLogout(BuildContext context) async {
     final shouldLogout = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-        title: const Text(
-          'Log out?',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: const Text(
-          'You will need to log in again to access your account.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'Log Out',
-              style: TextStyle(
-                color: AppColors.error,
-                fontWeight: FontWeight.bold,
+      barrierColor: Colors.black.withOpacity(0.55),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        child: GlassContainer(
+          color: AppColors.error,
+          borderRadius: Radii.xlAll,
+          blurSigma: 26,
+          tintOpacityStart: 0.22,
+          tintOpacityEnd: 0.08,
+          borderOpacity: 0.24,
+          boxShadow: AppShadows.floating,
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Log out?',
+                style: TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            ),
+              const SizedBox(height: 10),
+              const Text(
+                'You will need to log in again to access your account.',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      Navigator.pop(ctx, true);
+                    },
+                    child: const Text(
+                      'Log Out',
+                      style: TextStyle(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
 
@@ -59,7 +86,7 @@ class ProfileSheet extends StatelessWidget {
       await context.read<AuthProvider>().signOut();
       if (context.mounted) {
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+          AppRoute(builder: (_) => const WelcomeScreen()),
           (route) => false,
         );
       }
@@ -73,13 +100,13 @@ class ProfileSheet extends StatelessWidget {
         final user = auth.user;
         if (user == null) return const SizedBox.shrink();
 
-        return Container(
-          decoration: const BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(28),
-            ),
-          ),
+        return GlassContainer(
+          color: AppColors.primary,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          blurSigma: 24,
+          tintOpacityStart: 0.14,
+          tintOpacityEnd: 0.05,
+          borderOpacity: 0.16,
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,

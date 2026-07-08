@@ -65,7 +65,7 @@ class BudgetProvider extends ChangeNotifier {
       }
       return success;
     } catch (e) {
-      _errorMessage = e.toString();
+      _errorMessage = e.toString().replaceAll('Exception: ', '');
       return false;
     } finally {
       _isSaving = false;

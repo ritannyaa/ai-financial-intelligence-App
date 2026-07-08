@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// Modern dark theme with green accents - like banking apps
+/// Modern dark theme — a richer "banknote" green paired with a gold
+/// accent for wealth/premium moments, like upmarket banking apps.
 class AppColors {
   AppColors._();
 
-  // Primary green - like Cred, Jupiter, FamPay
-  static const Color primary = Color(0xFF00D27A);
-  static const Color primaryDark = Color(0xFF00A862);
-  static const Color primaryLight = Color(0xFF4DE3A8);
+  // Primary green — deeper and less neon than the old mint, closer to
+  // a banknote emerald. Still vibrant enough to read clearly on near-black.
+  static const Color primary = Color(0xFF10B981);
+  static const Color primaryDark = Color(0xFF059669);
+  static const Color primaryLight = Color(0xFF34D399);
+
+  // Gold accent — reserved for wealth/premium moments (savings, top
+  // merchant, elite health scores), not a general-purpose brand color.
+  static const Color gold = Color(0xFFF59E0B);
+  static const Color goldDark = Color(0xFFD97706);
+  static const Color goldLight = Color(0xFFFCD34D);
 
   // Backgrounds - almost black
   static const Color background = Color(0xFF0F1419);
@@ -22,7 +30,7 @@ class AppColors {
   static const Color textOnPrimary = Color(0xFF0F1419);
 
   // Status colors
-  static const Color success = Color(0xFF00D27A);
+  static const Color success = primary;
   static const Color warning = Color(0xFFFFB800);
   static const Color error = Color(0xFFFF4D6D);
   static const Color info = Color(0xFF4D8FFF);
@@ -32,13 +40,19 @@ class AppColors {
   static const Color transport = Color(0xFF4D8FFF);
   static const Color shopping = Color(0xFFB983FF);
   static const Color entertainment = Color(0xFFFFB800);
-  static const Color health = Color(0xFF00D27A);
+  static const Color health = primary;
   static const Color education = Color(0xFF00D9E0);
   static const Color other = Color(0xFFA0A0A8);
 
   // Gradients
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF00D27A), Color(0xFF00A862)],
+    colors: [primary, primaryDark],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient goldGradient = LinearGradient(
+    colors: [gold, goldDark],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -49,9 +63,18 @@ class AppColors {
     end: Alignment.bottomRight,
   );
 
+  // Ambient glow behind the dashboard — a whisper of green fading to
+  // near-black, echoing premium banking-app hero screens.
+  static const RadialGradient backgroundGlow = RadialGradient(
+    center: Alignment(-0.6, -1.0),
+    radius: 1.4,
+    colors: [Color(0xFF0F2A20), background],
+    stops: [0.0, 0.65],
+  );
+
   // Borders
   static const Color border = Color(0xFF2E3540);
-  static const Color borderFocus = Color(0xFF00D27A);
+  static const Color borderFocus = primary;
   static const Color divider = Color(0xFF252B33);
 
   static Color getCategoryColor(String category) {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../constants/app_motion.dart';
 import '../../constants/app_strings.dart';
+import '../../widgets/app_snackbar.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/social_login_button.dart';
 import 'signup_screen.dart';
@@ -77,7 +79,7 @@ class WelcomeScreen extends StatelessWidget {
                 icon: Icons.email_outlined,
                 onPressed: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(
+                    AppRoute(
                       builder: (_) => const SignupScreen(),
                     ),
                   );
@@ -91,14 +93,7 @@ class WelcomeScreen extends StatelessWidget {
                 text: AppStrings.continueWithGoogle,
                 icon: Icons.g_mobiledata,
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Google Sign-In coming in Day 2!',
-                      ),
-                      backgroundColor: AppColors.info,
-                    ),
-                  );
+                  AppSnackBar.info(context, 'Google Sign-In coming in Day 2!');
                 },
               ),
 
@@ -115,7 +110,7 @@ class WelcomeScreen extends StatelessWidget {
                   TextButton(
                     onPressed: () {
                       Navigator.of(context).push(
-                        MaterialPageRoute(
+                        AppRoute(
                           builder: (_) => const LoginScreen(),
                         ),
                       );

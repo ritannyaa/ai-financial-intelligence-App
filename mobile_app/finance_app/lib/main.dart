@@ -14,6 +14,7 @@ import 'providers/chat_provider.dart';
 import 'services/notification_service.dart';
 import 'screens/auth/splash_screen.dart';
 import 'constants/app_colors.dart';
+import 'constants/app_motion.dart';
 
 // IMPORTANT: Replace with YOUR Supabase credentials!
 const String SUPABASE_URL = 'https://xahmyqyctdpwkejunnme.supabase.co';
@@ -54,6 +55,7 @@ class FinanceApp extends StatelessWidget {
     return MaterialApp(
       title: 'AI Finance Assistant',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: AppScrollBehavior(),
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: AppColors.background,

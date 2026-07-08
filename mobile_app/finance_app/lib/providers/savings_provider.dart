@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../models/savings_model.dart';
 import '../services/savings_service.dart';
+import '../services/notification_service.dart';
 
 class SavingsProvider extends ChangeNotifier {
   SavingsSummary? _summary;
@@ -28,6 +31,13 @@ class SavingsProvider extends ChangeNotifier {
       ]);
       _summary = results[0] as SavingsSummary;
       _history = results[1] as List<RoundUp>;
+
+      final total = _summary?.allTime.totalSaved;
+      if (total != null) {
+        // Fire-and-forget — a milestone check should never block the UI
+        // or surface as a savings-load error if notifications fail.
+        unawaited(NotificationService.checkSavingsMilestone(total));
+      }
     } catch (e) {
       _errorMessage = e.toString();
     }
@@ -40,6 +50,8 @@ class SavingsProvider extends ChangeNotifier {
     required double goalAmount,
     required int roundupLevel,
     String icon = '🎯',
+    String? savingsUpiId,
+    String savingsUpiName = 'My Savings',
   }) async {
     _isProcessing = true;
     notifyListeners();
@@ -50,6 +62,8 @@ class SavingsProvider extends ChangeNotifier {
         goalAmount: goalAmount,
         roundupLevel: roundupLevel,
         icon: icon,
+        savingsUpiId: savingsUpiId,
+        savingsUpiName: savingsUpiName,
       );
       if (success) {
         // Process all existing transactions immediately
@@ -70,14 +84,24 @@ class SavingsProvider extends ChangeNotifier {
     String? goalName,
     double? goalAmount,
     int? roundupLevel,
+    String? savingsUpiId,
+    String? savingsUpiName,
   }) async {
     final success = await SavingsService.updateGoal(
       goalName: goalName,
       goalAmount: goalAmount,
       roundupLevel: roundupLevel,
+      savingsUpiId: savingsUpiId,
+      savingsUpiName: savingsUpiName,
     );
     if (success) await fetchAll();
     return success;
+  }
+
+  Future<double> sweepPending() async {
+    final swept = await SavingsService.sweepPending();
+    await fetchAll();
+    return swept;
   }
 
   Future<bool> deleteGoal() async {

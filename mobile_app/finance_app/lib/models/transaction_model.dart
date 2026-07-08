@@ -5,6 +5,8 @@ class TransactionModel {
   final String timestamp;
   final bool processed;
   final String? fingerprint;
+  final double? amount;
+  final String? category;
 
   const TransactionModel({
     required this.id,
@@ -13,6 +15,8 @@ class TransactionModel {
     required this.timestamp,
     required this.processed,
     this.fingerprint,
+    this.amount,
+    this.category,
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
@@ -23,6 +27,8 @@ class TransactionModel {
       timestamp: json['timestamp']?.toString() ?? '',
       processed: json['processed'] == true,
       fingerprint: json['fingerprint']?.toString(),
+      amount: (json['amount'] as num?)?.toDouble(),
+      category: json['category']?.toString(),
     );
   }
 
@@ -34,6 +40,8 @@ class TransactionModel {
       'timestamp': timestamp,
       'processed': processed,
       'fingerprint': fingerprint,
+      'amount': amount,
+      'category': category,
     };
   }
 
@@ -44,6 +52,22 @@ class TransactionModel {
       return timestamp;
     }
   }
+
+  /// "Today" / "Yesterday" / the raw date — for compact activity rows.
+  String get relativeDate {
+    final parsed = DateTime.tryParse(timestamp);
+    if (parsed == null) return formattedDate;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(parsed.year, parsed.month, parsed.day);
+    final diff = today.difference(day).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    return formattedDate;
+  }
+
+  String get formattedAmount =>
+      amount != null ? '₹${amount!.toStringAsFixed(0)}' : '';
 
   String get displayName {
     if (rawText.isEmpty) return 'Unknown';

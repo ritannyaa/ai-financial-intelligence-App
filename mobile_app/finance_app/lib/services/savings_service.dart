@@ -32,6 +32,8 @@ class SavingsService {
     required int roundupLevel,
     String icon = '🎯',
     String? targetDate,
+    String? savingsUpiId,
+    String savingsUpiName = 'My Savings',
   }) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/savings/goal'),
@@ -42,6 +44,8 @@ class SavingsService {
         'roundup_level': roundupLevel,
         'icon': icon,
         if (targetDate != null) 'target_date': targetDate,
+        'savings_upi_id': savingsUpiId,
+        'savings_upi_name': savingsUpiName,
       }),
     );
     return response.statusCode == 200;
@@ -51,6 +55,8 @@ class SavingsService {
     String? goalName,
     double? goalAmount,
     int? roundupLevel,
+    String? savingsUpiId,
+    String? savingsUpiName,
   }) async {
     final response = await http.put(
       Uri.parse('$_baseUrl/savings/goal'),
@@ -59,9 +65,23 @@ class SavingsService {
         if (goalName != null) 'goal_name': goalName,
         if (goalAmount != null) 'goal_amount': goalAmount,
         if (roundupLevel != null) 'roundup_level': roundupLevel,
+        if (savingsUpiId != null) 'savings_upi_id': savingsUpiId,
+        if (savingsUpiName != null) 'savings_upi_name': savingsUpiName,
       }),
     );
     return response.statusCode == 200;
+  }
+
+  static Future<double> sweepPending() async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/savings/sweep'),
+      headers: _headers,
+    );
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      return (data['swept_amount'] as num?)?.toDouble() ?? 0;
+    }
+    throw Exception('Sweep failed: ${response.body}');
   }
 
   static Future<bool> deleteGoal() async {

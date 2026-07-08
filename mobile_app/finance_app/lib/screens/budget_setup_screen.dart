@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:math' as math;
 
 import '../constants/app_colors.dart';
+import '../constants/app_spacing.dart';
 import '../providers/budget_provider.dart';
 import '../models/budget_model.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/glass_container.dart';
+import '../widgets/glass_icon_button.dart';
 
 class BudgetSetupScreen extends StatefulWidget {
   const BudgetSetupScreen({super.key});
@@ -65,12 +68,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
     }
 
     if (budgets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter at least one budget amount'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
+      AppSnackBar.warning(context, 'Please enter at least one budget amount');
       return;
     }
 
@@ -79,19 +77,9 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
 
     if (success && mounted) {
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Budget saved! ${budgets.length} categories'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      AppSnackBar.success(context, 'Budget saved! ${budgets.length} categories');
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(provider.errorMessage ?? 'Failed to save'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      AppSnackBar.error(context, provider.errorMessage ?? 'Failed to save');
     }
   }
 
@@ -99,18 +87,36 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        title: const Text(
-          'Set Budget',
-          style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: Consumer<BudgetProvider>(
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.backgroundGlow),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg, Spacing.md, Spacing.lg, Spacing.sm),
+                child: Row(
+                  children: [
+                    GlassIconButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      iconSize: 16,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                    Spacing.hMd,
+                    const Text(
+                      'Set Budget',
+                      style: TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Consumer<BudgetProvider>(
         builder: (context, provider, _) {
           if (provider.isGeneratingAI) {
             return const _AIGeneratingAnimation();
@@ -136,12 +142,16 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // AI Generate Button
-                      Container(
+                      GlassContainer(
+                        color: AppColors.primary,
+                        borderRadius: Radii.lgAll,
+                        blurSigma: 16,
+                        tintOpacityStart: 0.20,
+                        tintOpacityEnd: 0.06,
+                        borderOpacity: 0.2,
+                        boxShadow:
+                            AppShadows.coloredGlow(AppColors.primary, opacity: 0.10),
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -164,7 +174,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                                   child: Text(
                                     'Need help? Let AI suggest',
                                     style: TextStyle(
-                                      color: AppColors.textOnPrimary,
+                                      color: AppColors.textPrimary,
                                       fontSize: 16,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -176,7 +186,7 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                             const Text(
                               'AI will create a personalized budget based on your profile',
                               style: TextStyle(
-                                color: AppColors.textOnPrimary,
+                                color: AppColors.textSecondary,
                                 fontSize: 13,
                               ),
                             ),
@@ -232,13 +242,14 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                       const SizedBox(height: 16),
 
                       // Total
-                      Container(
+                      GlassContainer(
+                        color: AppColors.primary,
+                        borderRadius: Radii.mdAll,
+                        blurSigma: 14,
+                        tintOpacityStart: 0.12,
+                        tintOpacityEnd: 0.04,
+                        borderOpacity: 0.25,
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.primary, width: 2),
-                        ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -301,6 +312,11 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
             ],
           );
         },
+      ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -456,7 +472,7 @@ class _AIGeneratingAnimationState extends State<_AIGeneratingAnimation>
             ),
             const SizedBox(height: 32),
             // Slim horizontal progress bar
-            SizedBox(
+            const SizedBox(
               width: 200,
               child: LinearProgressIndicator(
                 minHeight: 3,
@@ -508,22 +524,23 @@ class _AISuggestionView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.primary, width: 2),
-                  ),
+                const GlassContainer(
+                  color: AppColors.primary,
+                  borderRadius: Radii.lgAll,
+                  blurSigma: 16,
+                  tintOpacityStart: 0.14,
+                  tintOpacityEnd: 0.05,
+                  borderOpacity: 0.25,
+                  padding: EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.auto_awesome,
                         color: AppColors.primary,
                         size: 32,
                       ),
-                      const SizedBox(width: 12),
-                      const Expanded(
+                      SizedBox(width: 12),
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -570,12 +587,14 @@ class _AISuggestionView extends StatelessWidget {
 
                 const SizedBox(height: 16),
 
-                Container(
+                GlassContainer(
+                  color: AppColors.primary,
+                  borderRadius: Radii.mdAll,
+                  blurSigma: 10,
+                  tintOpacityStart: 0.08,
+                  tintOpacityEnd: 0.03,
+                  borderOpacity: 0.14,
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -601,12 +620,14 @@ class _AISuggestionView extends StatelessWidget {
 
                 const SizedBox(height: 16),
 
-                Container(
+                GlassContainer(
+                  color: AppColors.warning,
+                  borderRadius: Radii.mdAll,
+                  blurSigma: 14,
+                  tintOpacityStart: 0.10,
+                  tintOpacityEnd: 0.03,
+                  borderOpacity: 0.16,
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -762,13 +783,14 @@ class _BudgetInputField extends StatelessWidget {
     final label = category[0].toUpperCase() + category.substring(1);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
+      child: GlassContainer(
+        color: AppColors.primary,
+        borderRadius: Radii.mdAll,
+        blurSigma: 8,
+        tintOpacityStart: 0.06,
+        tintOpacityEnd: 0.02,
+        borderOpacity: 0.10,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.border, width: 1),
-        ),
         child: Row(
           children: [
             Icon(_icon, size: 24, color: AppColors.primary),

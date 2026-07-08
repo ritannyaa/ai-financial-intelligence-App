@@ -42,7 +42,18 @@ class BudgetService {
         'is_ai_suggested': isAiSuggested,
       }),
     );
-    return response.statusCode == 200;
+    if (response.statusCode == 200) return true;
+
+    String detail = response.body;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map && decoded['detail'] != null) {
+        detail = decoded['detail'].toString();
+      }
+    } catch (_) {
+      // Body wasn't JSON — fall back to the raw text above.
+    }
+    throw Exception(detail);
   }
 
 

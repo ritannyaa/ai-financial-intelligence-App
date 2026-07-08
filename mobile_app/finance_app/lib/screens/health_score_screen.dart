@@ -3,10 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_spacing.dart';
 import '../constants/app_strings.dart';
+import '../constants/app_text.dart';
 import '../providers/insights_provider.dart';
-import '../widgets/loading_widget.dart';
 import '../widgets/error_widget.dart';
+import '../widgets/glass_container.dart';
+import '../widgets/glass_icon_button.dart';
+import '../widgets/shimmer.dart';
+import '../widgets/skeleton.dart';
 
 class HealthScoreScreen extends StatelessWidget {
   const HealthScoreScreen({super.key});
@@ -15,28 +20,44 @@ class HealthScoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        title: const Text(
-          AppStrings.financialHealth,
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.textPrimary),
-            onPressed: () =>
-                context.read<InsightsProvider>().fetchAllInsights(),
-          ),
-        ],
-      ),
-      body: Consumer<InsightsProvider>(
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.backgroundGlow),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg, Spacing.md, Spacing.lg, Spacing.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Health', style: AppText.h1),
+                          SizedBox(height: 2),
+                          Text(
+                            'Your financial health score',
+                            style: AppText.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                    GlassIconButton(
+                      icon: Icons.refresh_rounded,
+                      onTap: () =>
+                          context.read<InsightsProvider>().fetchAllInsights(),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Consumer<InsightsProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading) {
-            return const LoadingWidget(
-                message: 'Calculating health score...');
+            return const _HealthSkeleton();
           }
           if (provider.hasError) {
             return AppErrorWidget(
@@ -53,6 +74,22 @@ class HealthScoreScreen extends StatelessWidget {
             );
           }
 
+          if (provider.healthScore!.needsIncome) {
+            return RefreshIndicator(
+              onRefresh: () async =>
+                  context.read<InsightsProvider>().fetchAllInsights(),
+              color: AppColors.primary,
+              backgroundColor: AppColors.surface,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(20, 40, 20, Spacing.navBarClearance(context)),
+                child: _NeedsIncomeCard(
+                  message: provider.healthScore!.message,
+                ),
+              ),
+            );
+          }
+
           final health = provider.healthScore!;
           final scoreColor = _scoreColor(health.score);
 
@@ -63,7 +100,7 @@ class HealthScoreScreen extends StatelessWidget {
             backgroundColor: AppColors.surface,
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+              padding: EdgeInsets.fromLTRB(20, 12, 20, Spacing.navBarClearance(context)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -77,7 +114,7 @@ class HealthScoreScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // ============== BREAKDOWN ==============
-                  _SectionTitle(
+                  const _SectionTitle(
                     icon: Icons.donut_small_outlined,
                     title: 'Score Breakdown',
                   ),
@@ -86,7 +123,7 @@ class HealthScoreScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // ============== TIPS ==============
-                  _SectionTitle(
+                  const _SectionTitle(
                     icon: Icons.tips_and_updates_outlined,
                     title: 'Improvement Tips',
                   ),
@@ -95,7 +132,7 @@ class HealthScoreScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   // ============== SUBSCRIPTIONS SUMMARY ==============
-                  _SectionTitle(
+                  const _SectionTitle(
                     icon: Icons.autorenew,
                     title: 'Subscriptions',
                   ),
@@ -128,14 +165,170 @@ class HealthScoreScreen extends StatelessWidget {
           );
         },
       ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   static Color _scoreColor(double score) {
-    if (score >= 80) return AppColors.success;
+    // 90+ gets its own gold "elite" tier — distinct from the ordinary
+    // green "good" range instead of blending into it.
+    if (score >= 90) return AppColors.gold;
     if (score >= 60) return AppColors.primary;
     if (score >= 40) return AppColors.warning;
     return AppColors.error;
+  }
+}
+
+// ==========================================================
+// NEEDS INCOME — shown when the user has no monthly_income set, so we
+// don't silently fake a number to compute a misleading score.
+// ==========================================================
+class _NeedsIncomeCard extends StatelessWidget {
+  final String message;
+
+  const _NeedsIncomeCard({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassContainer(
+      color: AppColors.warning,
+      borderRadius: Radii.xlAll,
+      blurSigma: 16,
+      tintOpacityStart: 0.12,
+      tintOpacityEnd: 0.04,
+      borderOpacity: 0.18,
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: AppColors.warning.withOpacity(0.15),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.currency_rupee_rounded,
+              color: AppColors.warning,
+              size: 32,
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            'Income needed',
+            style: TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================================
+// SKELETON — shown while the health score is first loading
+// ==========================================================
+class _HealthSkeleton extends StatelessWidget {
+  const _HealthSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Shimmer(
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(20, 12, 20, Spacing.navBarClearance(context)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SkeletonCard(
+              borderRadius: Radii.xlAll,
+              padding: EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+              child: Column(
+                children: [
+                  SkeletonCircle(size: 176),
+                  SizedBox(height: 20),
+                  SkeletonBox(
+                      width: 100, height: 26, borderRadius: Radii.pillAll),
+                  SizedBox(height: 12),
+                  SkeletonBox(width: 220, height: 13),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 160, height: 13),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            const SkeletonBox(width: 140, height: 16),
+            const SizedBox(height: 12),
+            SkeletonCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: List.generate(
+                  4,
+                  (i) => Padding(
+                    padding: EdgeInsets.only(bottom: i < 3 ? 18 : 0),
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            SkeletonBox(
+                                width: 32, height: 32, borderRadius: Radii.smAll),
+                            SizedBox(width: 12),
+                            Expanded(
+                                child: SkeletonBox(width: 100, height: 14)),
+                            SkeletonBox(width: 30, height: 14),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        SkeletonBox(height: 8, borderRadius: Radii.xsAll),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+            const SkeletonBox(width: 160, height: 16),
+            const SizedBox(height: 12),
+            ...List.generate(
+              3,
+              (i) => const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: SkeletonCard(
+                  padding: EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      SkeletonCircle(size: 26),
+                      SizedBox(width: 12),
+                      Expanded(
+                          child: SkeletonBox(width: 160, height: 14)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -251,20 +444,15 @@ class _HeroScoreCardState extends State<_HeroScoreCard>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: widget.color,
+      borderRadius: Radii.xlAll,
+      blurSigma: 20,
+      tintOpacityStart: 0.22,
+      tintOpacityEnd: 0.08,
+      borderOpacity: 0.35,
+      boxShadow: AppShadows.coloredGlow(widget.color, opacity: 0.14),
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: widget.color.withOpacity(0.25)),
-        boxShadow: [
-          BoxShadow(
-            color: widget.color.withOpacity(0.10),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
       child: Column(
         children: [
           SizedBox(
@@ -279,14 +467,24 @@ class _HeroScoreCardState extends State<_HeroScoreCard>
                 return Stack(
                   alignment: Alignment.center,
                   children: [
+                    // Solid backing plate — keeps the ring crisp
+                    // regardless of how much the glass blur washes
+                    // out behind it.
+                    Container(
+                      width: 176,
+                      height: 176,
+                      decoration: const BoxDecoration(
+                        color: AppColors.surface,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                     // Track + progress ring
                     SizedBox.expand(
                       child: CustomPaint(
                         painter: _RingPainter(
                           progress: currentFill,
                           color: widget.color,
-                          trackColor:
-                              AppColors.divider.withOpacity(0.4),
+                          trackColor: AppColors.divider,
                           strokeWidth: 14,
                         ),
                       ),
@@ -306,7 +504,7 @@ class _HeroScoreCardState extends State<_HeroScoreCard>
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
+                        const Text(
                           'out of 100',
                           style: TextStyle(
                             color: AppColors.textSecondary,
@@ -423,12 +621,15 @@ class _BreakdownCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entries = breakdown.entries.toList();
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.lgAll,
+      blurSigma: 14,
+      tintOpacityStart: 0.14,
+      tintOpacityEnd: 0.05,
+      borderOpacity: 0.25,
+      boxShadow: AppShadows.soft,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -469,6 +670,9 @@ class _BreakdownCard extends StatelessWidget {
       case 'consistency_score':
       case 'consistency':
         return Icons.timeline;
+      case 'budget_score':
+      case 'budget':
+        return Icons.account_balance_wallet_outlined;
       default:
         return Icons.analytics_outlined;
     }
@@ -594,13 +798,15 @@ class _TipsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (tips.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: const Center(
+      return const GlassContainer(
+        color: AppColors.primary,
+        borderRadius: Radii.lgAll,
+        blurSigma: 8,
+        tintOpacityStart: 0.06,
+        tintOpacityEnd: 0.02,
+        borderOpacity: 0.10,
+        padding: EdgeInsets.all(20),
+        child: Center(
           child: Text(
             'No tips available.',
             style: TextStyle(color: AppColors.textSecondary),
@@ -628,14 +834,14 @@ class _TipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.mdAll,
+      blurSigma: 8,
+      tintOpacityStart: 0.06,
+      tintOpacityEnd: 0.02,
+      borderOpacity: 0.14,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border:
-            Border.all(color: AppColors.primary.withOpacity(0.15)),
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -684,12 +890,14 @@ class _SubscriptionSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.warning,
+      borderRadius: Radii.lgAll,
+      blurSigma: 16,
+      tintOpacityStart: 0.12,
+      tintOpacityEnd: 0.04,
+      borderOpacity: 0.16,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Row(
         children: [
           Container(
@@ -761,12 +969,14 @@ class _TrendPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.lgAll,
+      blurSigma: 12,
+      tintOpacityStart: 0.08,
+      tintOpacityEnd: 0.03,
+      borderOpacity: 0.12,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -917,12 +1127,14 @@ class _MoMPreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final previewPrevious = (currentScore * 0.85).clamp(0, 100).toDouble();
-    return Container(
+    return GlassContainer(
+      color: AppColors.primary,
+      borderRadius: Radii.lgAll,
+      blurSigma: 12,
+      tintOpacityStart: 0.08,
+      tintOpacityEnd: 0.03,
+      borderOpacity: 0.12,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
       child: Row(
         children: [
           Expanded(
@@ -990,7 +1202,7 @@ class _MoMSide extends StatelessWidget {
       children: [
         Text(
           label.toUpperCase(),
-          style: TextStyle(
+          style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 10,
             fontWeight: FontWeight.w600,

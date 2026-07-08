@@ -1,12 +1,19 @@
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../constants/app_colors.dart';
+import '../constants/app_spacing.dart';
+import '../constants/app_text.dart';
+import '../services/api_service.dart';
 import '../services/receipt_service.dart';
 import '../providers/savings_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../widgets/app_snackbar.dart';
+import '../widgets/glass_container.dart';
+import '../widgets/glass_icon_button.dart';
 
 class ReceiptScannerScreen extends StatefulWidget {
   const ReceiptScannerScreen({super.key});
@@ -92,24 +99,15 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
             ? 'Saved! +₹${roundup['saved']} to savings'
             : 'Saved successfully!';
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$message'),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        AppSnackBar.success(context, message);
 
         Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Save failed: ${e.toString().replaceAll('Exception: ', '')}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        AppSnackBar.error(
+            context, 'Save failed: ${e.toString().replaceAll('Exception: ', '')}');
       }
     }
   }
@@ -122,30 +120,120 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
     });
   }
 
+  Future<void> _importStatement({required bool isPdf}) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: [isPdf ? 'pdf' : 'csv'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty || !mounted) return;
+
+    final picked = result.files.single;
+    final bytes = picked.bytes;
+    if (bytes == null) {
+      setState(() => _errorMessage = 'Could not read the selected file');
+      return;
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      ),
+    );
+
+    try {
+      final response = isPdf
+          ? await ApiService.importPdf(bytes, picked.name)
+          : await ApiService.importCsv(bytes, picked.name);
+
+      if (!mounted) return;
+      Navigator.pop(context); // dismiss the loading spinner
+
+      final imported = (response['imported'] ?? 0) as int;
+      final duplicates = (response['duplicates_skipped'] ?? 0) as int;
+      final failed = (response['failed'] ?? 0) as int;
+
+      if (imported > 0) {
+        context.read<TransactionProvider>().refresh();
+      }
+
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'Import complete',
+            style: TextStyle(
+                color: AppColors.textPrimary, fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            'Imported $imported transaction${imported == 1 ? '' : 's'}.'
+            '${duplicates > 0 ? '\n$duplicates duplicate${duplicates == 1 ? '' : 's'} skipped.' : ''}'
+            '${failed > 0 ? '\n$failed row${failed == 1 ? '' : 's'} could not be read.' : ''}',
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'OK',
+                style: TextStyle(
+                    color: AppColors.primary, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      if (imported > 0 && mounted) Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.pop(context); // dismiss the loading spinner
+      setState(() {
+        _errorMessage = e is ApiException ? e.message : 'Import failed: $e';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        title: const Text(
-          'Scan Receipt',
-          style: TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.bold,
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppColors.backgroundGlow),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    Spacing.lg, Spacing.md, Spacing.lg, Spacing.sm),
+                child: Row(
+                  children: [
+                    GlassIconButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      iconSize: 16,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                    Spacing.hMd,
+                    const Text('Scan Receipt', style: AppText.h1),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _isProcessing
+                    ? _buildProcessing()
+                    : _parsedResult != null
+                        ? _buildResult()
+                        : _buildInitial(),
+              ),
+            ],
           ),
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-      body: SafeArea(
-        child: _isProcessing
-            ? _buildProcessing()
-            : _parsedResult != null
-                ? _buildResult()
-                : _buildInitial(),
       ),
     );
   }
@@ -200,14 +288,16 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
           ),
           const SizedBox(height: 40),
           if (_errorMessage != null)
-            Container(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: GlassContainer(
+              color: AppColors.error,
+              borderRadius: Radii.mdAll,
+              blurSigma: 12,
+              tintOpacityStart: 0.14,
+              tintOpacityEnd: 0.05,
+              borderOpacity: 0.2,
               padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                color: AppColors.error.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.error.withOpacity(0.3)),
-              ),
               child: Row(
                 children: [
                   const Icon(Icons.error_outline, color: AppColors.error),
@@ -219,6 +309,7 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
                     ),
                   ),
                 ],
+              ),
               ),
             ),
           _ActionButton(
@@ -236,14 +327,37 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
             color: AppColors.info,
             onTap: () => _pickImage(ImageSource.gallery),
           ),
+          const SizedBox(height: 28),
+          Text(
+            'OR IMPORT A FULL STATEMENT',
+            style: AppText.label.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          _ActionButton(
+            icon: Icons.table_chart_outlined,
+            label: 'Import CSV',
+            subtitle: 'Upload a bank statement (.csv)',
+            color: AppColors.gold,
+            onTap: () => _importStatement(isPdf: false),
+          ),
+          const SizedBox(height: 12),
+          _ActionButton(
+            icon: Icons.picture_as_pdf_outlined,
+            label: 'Import PDF',
+            subtitle: 'Upload a bank statement (.pdf)',
+            color: AppColors.gold,
+            onTap: () => _importStatement(isPdf: true),
+          ),
           const SizedBox(height: 32),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Column(
+          const GlassContainer(
+            color: AppColors.warning,
+            borderRadius: Radii.mdAll,
+            blurSigma: 14,
+            tintOpacityStart: 0.10,
+            tintOpacityEnd: 0.03,
+            borderOpacity: 0.14,
+            padding: EdgeInsets.all(16),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -332,13 +446,14 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
               ),
             ),
           const SizedBox(height: 24),
-          Container(
+          GlassContainer(
+            color: AppColors.primary,
+            borderRadius: Radii.xlAll,
+            blurSigma: 16,
+            tintOpacityStart: 0.14,
+            tintOpacityEnd: 0.05,
+            borderOpacity: 0.3,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppColors.primary, width: 2),
-            ),
             child: Column(
               children: [
                 Row(
@@ -378,31 +493,33 @@ class _ReceiptScannerScreenState extends State<ReceiptScannerScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(16),
-            ),
+          const GlassContainer(
+            color: AppColors.primary,
+            borderRadius: Radii.lgAll,
+            blurSigma: 14,
+            tintOpacityStart: 0.16,
+            tintOpacityEnd: 0.05,
+            borderOpacity: 0.2,
+            padding: EdgeInsets.all(16),
             child: Row(
               children: [
-                const Icon(Icons.savings, color: Colors.white, size: 32),
-                const SizedBox(width: 12),
+                Icon(Icons.savings, color: Colors.white, size: 32),
+                SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Round-up will be applied',
                         style: TextStyle(
-                          color: AppColors.textOnPrimary,
+                          color: AppColors.textPrimary,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
                         'Automatic savings from this purchase',
                         style: TextStyle(
-                          color: AppColors.textOnPrimary.withOpacity(0.8),
+                          color: AppColors.textSecondary,
                           fontSize: 12,
                         ),
                       ),
@@ -478,13 +595,14 @@ class _ActionButton extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
-      child: Container(
+      child: GlassContainer(
+        color: color,
+        borderRadius: Radii.lgAll,
+        blurSigma: 14,
+        tintOpacityStart: 0.12,
+        tintOpacityEnd: 0.04,
+        borderOpacity: 0.2,
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.3)),
-        ),
         child: Row(
           children: [
             Container(

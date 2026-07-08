@@ -19,20 +19,14 @@ class InsightsProvider extends ChangeNotifier {
   bool get isLoading => _state == InsightsLoadState.loading;
   bool get hasError => _state == InsightsLoadState.error;
 
-  Future<void> fetchAllInsights({
-    double totalSpending = 15000,
-    double totalIncome = 30000,
-  }) async {
+  Future<void> fetchAllInsights() async {
     _state = InsightsLoadState.loading;
     _errorMessage = null;
     notifyListeners();
 
     try {
       final results = await Future.wait([
-        ApiService.getHealthScore(
-          totalSpending: totalSpending,
-          totalIncome: totalIncome,
-        ),
+        ApiService.getHealthScore(),
         ApiService.getSubscriptions(),
         ApiService.getSummary(),
       ]);

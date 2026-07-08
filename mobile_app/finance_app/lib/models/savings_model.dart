@@ -10,6 +10,8 @@ class SavingsGoal {
   final int roundupLevel;
   final String? targetDate;
   final int? estimatedMonthsToComplete;
+  final String? savingsUpiId;
+  final String savingsUpiName;
 
   const SavingsGoal({
     required this.id,
@@ -22,6 +24,8 @@ class SavingsGoal {
     required this.roundupLevel,
     this.targetDate,
     this.estimatedMonthsToComplete,
+    this.savingsUpiId,
+    this.savingsUpiName = 'My Savings',
   });
 
   factory SavingsGoal.fromJson(Map<String, dynamic> json) {
@@ -36,6 +40,8 @@ class SavingsGoal {
       roundupLevel: (json['roundup_level'] as num?)?.toInt() ?? 10,
       targetDate: json['target_date']?.toString(),
       estimatedMonthsToComplete: (json['estimated_months_to_complete'] as num?)?.toInt(),
+      savingsUpiId: json['savings_upi_id']?.toString(),
+      savingsUpiName: json['savings_upi_name']?.toString() ?? 'My Savings',
     );
   }
 }
@@ -65,18 +71,22 @@ class SavingsSummary {
   final SavingsGoal? goal;
   final SavingsPeriodStats thisMonth;
   final SavingsPeriodStats allTime;
+  final double pendingTransfer;
+  final double alreadyTransferred;
 
   const SavingsSummary({
     required this.hasGoal,
     this.goal,
     this.thisMonth = const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
     this.allTime = const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
+    this.pendingTransfer = 0,
+    this.alreadyTransferred = 0,
   });
 
   factory SavingsSummary.fromJson(Map<String, dynamic> json) {
     return SavingsSummary(
       hasGoal: json['has_goal'] == true,
-      goal: json['goal'] != null 
+      goal: json['goal'] != null
           ? SavingsGoal.fromJson(json['goal'] as Map<String, dynamic>)
           : null,
       thisMonth: json['this_month'] != null
@@ -85,6 +95,8 @@ class SavingsSummary {
       allTime: json['all_time'] != null
           ? SavingsPeriodStats.fromJson(json['all_time'] as Map<String, dynamic>)
           : const SavingsPeriodStats(totalSaved: 0, roundupCount: 0),
+      pendingTransfer: (json['pending_transfer'] as num?)?.toDouble() ?? 0,
+      alreadyTransferred: (json['already_transferred'] as num?)?.toDouble() ?? 0,
     );
   }
 }
