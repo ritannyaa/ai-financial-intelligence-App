@@ -9,12 +9,14 @@ def generate_fingerprint(merchant: str, amount: float, date: str) -> str:
     return fingerprint
 
 
-def is_duplicate(fingerprint: str) -> bool:
+def is_duplicate(fingerprint: str, user_id: Optional[str] = None) -> bool:
     try:
-        response = supabase.table('raw_transactions') \
+        query = supabase.table('raw_transactions') \
             .select('id') \
-            .eq('fingerprint', fingerprint) \
-            .execute()
+            .eq('fingerprint', fingerprint)
+        if user_id:
+            query = query.eq('user_id', user_id)
+        response = query.execute()
         return len(response.data) > 0
     except Exception as e:
         print(f"⚠️  Duplicate check failed: {e}")
