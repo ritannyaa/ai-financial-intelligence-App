@@ -76,3 +76,6 @@ uvicorn==0.44.0
 websockets==15.0.1
 yarl==1.23.0
 zstandard==0.25.0
+pdfminer.six==20260107
+pdfplumber==0.11.10
+pypdfium2==5.11.0
