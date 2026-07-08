@@ -28,12 +28,16 @@ class CreateGoalRequest(BaseModel):
     roundup_level: int = 10  # 10, 50, or 100
     target_date: Optional[str] = None
     icon: str = '🎯'
+    savings_upi_id: Optional[str] = None
+    savings_upi_name: str = 'My Savings'
 
 
 class UpdateGoalRequest(BaseModel):
     goal_name: Optional[str] = None
     goal_amount: Optional[float] = None
     roundup_level: Optional[int] = None
+    savings_upi_id: Optional[str] = None
+    savings_upi_name: Optional[str] = None
 
 
 class RecordRoundupRequest(BaseModel):
@@ -74,6 +78,8 @@ def create_goal(
         roundup_level=request.roundup_level,
         target_date=request.target_date,
         icon=request.icon,
+        savings_upi_id=request.savings_upi_id,
+        savings_upi_name=request.savings_upi_name,
     )
     
     if not result["success"]:
@@ -93,6 +99,8 @@ def update_goal(
         goal_name=request.goal_name,
         goal_amount=request.goal_amount,
         roundup_level=request.roundup_level,
+        savings_upi_id=request.savings_upi_id,
+        savings_upi_name=request.savings_upi_name,
     )
     
     if not success:
@@ -129,6 +137,17 @@ def record_roundup(
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result.get("error"))
     
+    return result
+
+
+@router.post("/sweep")
+def sweep_pending(user: dict = Depends(get_current_user)):
+    """Confirm a real UPI transfer happened — moves the sweep cutoff to now."""
+    result = RoundUpService.sweep_pending(user["id"])
+
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result.get("error"))
+
     return result
 
 
