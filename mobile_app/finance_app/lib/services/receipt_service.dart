@@ -22,7 +22,7 @@ class ReceiptService {
     final bytes = await imageFile.readAsBytes();
     final base64Image = base64Encode(bytes);
 
-    // Check size (Groq has ~4MB limit)
+    // Check size (keep uploads reasonably small)
     if (base64Image.length > 4 * 1024 * 1024) {
       throw Exception('Image too large. Please use a smaller photo.');
     }

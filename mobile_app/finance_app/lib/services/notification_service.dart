@@ -78,7 +78,7 @@ class NotificationService {
 
     const channel = AndroidNotificationChannel(
       'ai_finance_channel',
-      'AI Finance Notifications',
+      'Finora Notifications',
       description: 'Subscription reminders',
       importance: Importance.high,
     );
@@ -116,7 +116,7 @@ class NotificationService {
   static void _handleForegroundMessage(RemoteMessage message) {
     _localNotifications.show(
       message.hashCode,
-      message.notification?.title ?? 'AI Finance',
+      message.notification?.title ?? 'Finora',
       message.notification?.body ?? '',
       _defaultDetails,
     );
@@ -263,7 +263,7 @@ class NotificationService {
   static NotificationDetails get _defaultDetails => const NotificationDetails(
         android: AndroidNotificationDetails(
           'ai_finance_channel',
-          'AI Finance Notifications',
+          'Finora Notifications',
           channelDescription: 'Subscription reminders',
           importance: Importance.high,
           priority: Priority.high,

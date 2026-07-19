@@ -89,13 +89,17 @@ def ai_suggest_budget(
     """
     Use Groq AI to suggest personalized budget based on user profile.
     """
-    # Get user profile if not provided
+    # Get user profile if not provided. Only re-fetch when a value is
+    # actually missing (None) — an empty `goals` list is a valid answer
+    # (the user just picked no goals) and must not be treated the same
+    # as "the client didn't send this field", or every request from a
+    # user with no goals would trigger a needless profile re-fetch.
     monthly_income = request.monthly_income
     lifestyle = request.lifestyle
     location_type = request.location_type
     goals = request.goals
-    
-    if not all([monthly_income, lifestyle, location_type, goals]):
+
+    if monthly_income is None or lifestyle is None or location_type is None:
         try:
             profile_resp = supabase.table('user_profiles')\
                 .select('*')\
@@ -103,16 +107,24 @@ def ai_suggest_budget(
                 .single()\
                 .execute()
             profile = profile_resp.data
-            
-            monthly_income = monthly_income or profile.get('monthly_income', 0)
-            lifestyle = lifestyle or profile.get('lifestyle', 'working')
-            location_type = location_type or profile.get('location_type', 'metro')
-            goals = goals or profile.get('goals', [])
+
+            if monthly_income is None:
+                monthly_income = profile.get('monthly_income', 0)
+            if lifestyle is None:
+                lifestyle = profile.get('lifestyle', 'working')
+            if location_type is None:
+                location_type = profile.get('location_type', 'metro')
+            if goals is None:
+                goals = profile.get('goals', [])
         except Exception as e:
+            print(f"AI budget: profile fetch failed for user {user['id']}: {e}")
             raise HTTPException(
                 status_code=400,
                 detail="Profile not found. Please complete onboarding first."
             )
+
+    if goals is None:
+        goals = []
     
     if not monthly_income or monthly_income <= 0:
         raise HTTPException(
@@ -130,6 +142,7 @@ def ai_suggest_budget(
     )
     
     if not result["success"]:
+        print(f"AI budget: suggest_budget failed for user {user['id']}: {result.get('error')}")
         raise HTTPException(
             status_code=400,
             detail=result.get("error", "AI suggestion failed")

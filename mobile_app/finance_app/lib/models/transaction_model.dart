@@ -3,6 +3,7 @@ class TransactionModel {
   final String rawText;
   final String source;
   final String timestamp;
+  final String transactionDate;
   final bool processed;
   final String? fingerprint;
   final double? amount;
@@ -13,6 +14,7 @@ class TransactionModel {
     required this.rawText,
     required this.source,
     required this.timestamp,
+    required this.transactionDate,
     required this.processed,
     this.fingerprint,
     this.amount,
@@ -25,6 +27,7 @@ class TransactionModel {
       rawText: json['raw_text']?.toString() ?? '',
       source: json['source']?.toString() ?? '',
       timestamp: json['timestamp']?.toString() ?? '',
+      transactionDate: json['transaction_date']?.toString() ?? '',
       processed: json['processed'] == true,
       fingerprint: json['fingerprint']?.toString(),
       amount: (json['amount'] as num?)?.toDouble(),
@@ -38,6 +41,7 @@ class TransactionModel {
       'raw_text': rawText,
       'source': source,
       'timestamp': timestamp,
+      'transaction_date': transactionDate,
       'processed': processed,
       'fingerprint': fingerprint,
       'amount': amount,
@@ -47,15 +51,15 @@ class TransactionModel {
 
   String get formattedDate {
     try {
-      return timestamp.substring(0, 10);
+      return transactionDate.substring(0, 10);
     } catch (_) {
-      return timestamp;
+      return transactionDate;
     }
   }
 
   /// "Today" / "Yesterday" / the raw date — for compact activity rows.
   String get relativeDate {
-    final parsed = DateTime.tryParse(timestamp);
+    final parsed = DateTime.tryParse(transactionDate);
     if (parsed == null) return formattedDate;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

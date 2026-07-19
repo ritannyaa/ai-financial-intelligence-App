@@ -1,22 +1,78 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/user_model.dart';
 import '../services/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   UserModel? _user;
   bool _isLoading = false;
+  bool _isGoogleLoading = false;
   bool _isInitializing = true;  // Track initial auth check
   String? _errorMessage;
+  StreamSubscription<AuthState>? _authStateSub;
 
   UserModel? get user => _user;
   bool get isAuthenticated => _user != null;
   bool get isLoading => _isLoading;
+  bool get isGoogleLoading => _isGoogleLoading;
   bool get isInitializing => _isInitializing;
   String? get errorMessage => _errorMessage;
   bool get needsOnboarding => _user != null && !_user!.onboardingCompleted;
 
   AuthProvider() {
     _init();
+    // AuthService.signInWithGoogle() calls signInWithIdToken() directly, but
+    // still routes through this same stream (Supabase emits signedIn for
+    // every session establishment, native or browser-based) — one listener
+    // handles the post-sign-in profile fetch for every auth method.
+    _authStateSub = AuthService.authStateChanges.listen(_onAuthStateChange);
+  }
+
+  Future<void> _onAuthStateChange(AuthState state) async {
+    if (state.event == AuthChangeEvent.signedIn) {
+      var profile = await AuthService.getProfile();
+      if (profile == null) {
+        // Brand-new sign-in (e.g. first-time Google user): the DB trigger
+        // that creates the user_profiles row can lag a moment behind.
+        await Future.delayed(const Duration(milliseconds: 500));
+        profile = await AuthService.getProfile();
+      }
+      if (profile != null) {
+        _user = profile;
+        notifyListeners();
+      }
+    } else if (state.event == AuthChangeEvent.signedOut) {
+      _user = null;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _authStateSub?.cancel();
+    super.dispose();
+  }
+
+  /// Sign in with Google via the native account picker. Returns whether
+  /// sign-in succeeded (false if the user cancelled the picker); by the
+  /// time this resolves, the session is already established and the
+  /// auth-state listener above has already populated [user].
+  Future<bool> signInWithGoogle() async {
+    _isGoogleLoading = true;
+    _clearError();
+    notifyListeners();
+
+    try {
+      return await AuthService.signInWithGoogle();
+    } catch (e) {
+      _setError(_parseError(e.toString()));
+      return false;
+    } finally {
+      _isGoogleLoading = false;
+      notifyListeners();
+    }
   }
 
   /// Restore session on app startup

@@ -38,7 +38,7 @@ def get_all_transactions(
             query = query.eq('source', source)
         if processed is not None:
             query = query.eq('processed', processed)
-        query = query.order('timestamp', desc=True).limit(limit)
+        query = query.order('transaction_date', desc=True).limit(limit)
         response = query.execute()
         return {
             "transactions": response.data,

@@ -5,6 +5,7 @@ from data_cleaner import clean_merchant
 KNOWN_MERCHANTS: List[str] = [
     "swiggy",
     "uber",
+    "amazon prime",
     "amazon",
     "netflix",
     "zomato",

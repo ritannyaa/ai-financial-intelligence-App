@@ -13,7 +13,7 @@ class ChatService {
         if (_token != null) 'Authorization': 'Bearer $_token',
       };
 
-  /// Send a question to the AI Finance Assistant.
+  /// Send a question to Finora's AI assistant.
   static Future<String> ask(String question) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/ai/chat'),

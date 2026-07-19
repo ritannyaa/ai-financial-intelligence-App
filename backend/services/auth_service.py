@@ -72,6 +72,37 @@ def update_user_profile(user_id: str, updates: dict) -> Optional[dict]:
         return None
 
 
+def delete_user_account(user_id: str) -> None:
+    """
+    Permanently erase everything tied to a user: every row in every
+    table that stores their data, then the Supabase Auth user itself.
+
+    Tables are deleted in dependency order — `roundups` rows reference
+    both `savings_goals` and `raw_transactions`, so it goes first to
+    avoid a foreign-key violation deleting either of those out from
+    under it. `user_profiles` goes last among the tables since it's
+    the root `id` everything else keys off of, and the Auth user goes
+    last of all since deleting it is what actually removes their
+    ability to log back in.
+    """
+    tables_in_order = [
+        'roundups',
+        'raw_transactions',
+        'savings_goals',
+        'budgets',
+        'subscriptions',
+        'ai_usage_quota',
+        'ai_chat_history',
+        'fcm_tokens',
+        'user_profiles',
+    ]
+    for table in tables_in_order:
+        id_column = 'id' if table == 'user_profiles' else 'user_id'
+        supabase.table(table).delete().eq(id_column, user_id).execute()
+
+    supabase.auth.admin.delete_user(user_id)
+
+
 if __name__ == "__main__":
     print("🔐 Auth Service Test")
     print("=" * 50)

@@ -54,11 +54,13 @@ class AIAssistant:
             if not quota:
                 return False
             
-            # Check if quota needs reset (new day)
+            # Check if quota needs reset (new calendar day — not a rolling
+            # 24h window, which would leave a user who hits the limit late
+            # in the day still locked out for most of the next day too).
             last_reset = datetime.fromisoformat(quota['last_reset_at'].replace('Z', '+00:00'))
             now = datetime.now(last_reset.tzinfo)
-            
-            if (now - last_reset).days >= 1:
+
+            if now.date() > last_reset.date():
                 # Reset quota for new day
                 supabase.table('ai_usage_quota').update({
                     'requests_today': 0,

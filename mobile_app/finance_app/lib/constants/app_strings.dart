@@ -2,11 +2,11 @@ class AppStrings {
   AppStrings._();
 
   // App
-  static const String appName = 'AI Finance Assistant';
+  static const String appName = 'Finora';
   static const String appTagline = 'Smart spending, smarter saving';
 
   // Auth - Welcome
-  static const String welcomeTitle = 'Welcome to\nAI Finance';
+  static const String welcomeTitle = 'Welcome to\nFinora';
   static const String welcomeSubtitle = 'Your AI-powered money coach';
   static const String getStarted = 'Get Started';
   static const String signupWithEmail = 'Sign up with Email';

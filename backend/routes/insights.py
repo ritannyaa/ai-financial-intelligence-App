@@ -130,6 +130,28 @@ def get_health_score(
                 "message": "Add your monthly income to see your financial health score",
             }
 
+        # Every sub-metric below treats "no data to judge" as "nothing wrong"
+        # (e.g. zero spending scores as a perfect savings rate, no history
+        # scores as perfectly consistent) — appropriate once a user has some
+        # transaction history, but it means a brand-new user with zero
+        # transactions ever otherwise gets a fully-computed "Excellent"
+        # score. Guard against that explicitly rather than let it fall out
+        # of the scoring math.
+        has_transactions = bool(
+            supabase.table('raw_transactions')
+            .select('id')
+            .eq('user_id', user["id"])
+            .limit(1)
+            .execute()
+            .data
+        )
+        if not has_transactions:
+            return {
+                "needs_income": False,
+                "needs_transactions": True,
+                "message": "Add some transactions to see your financial health score",
+            }
+
         if total_spending is None:
             first_of_month = date.today().replace(day=1).isoformat()
             spend_resp = (
@@ -160,6 +182,7 @@ def get_health_score(
 
         return {
             "needs_income": False,
+            "needs_transactions": False,
             "score": result["score"],
             "label": result["label"],
             "emoji": result["emoji"],

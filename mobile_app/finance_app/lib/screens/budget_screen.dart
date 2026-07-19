@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -116,7 +117,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       const _SectionHeader(
                         title: 'Notification Preferences',
                         subtitle: 'Milestones & reminders, your way',
-                        showMenu: false,
                       ),
                       const SizedBox(height: 16),
 
@@ -648,68 +648,31 @@ class _CategoryBudgetCard extends StatelessWidget {
 class _SectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
-  final bool showMenu;
 
   const _SectionHeader({
     required this.title,
     required this.subtitle,
-    this.showMenu = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
-                ),
-              ),
-            ],
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
           ),
         ),
-        if (showMenu) Builder(
-          builder: (context) => PopupMenuButton<String>(
-            icon: const Icon(Icons.more_vert, color: AppColors.textPrimary),
-            color: AppColors.surface,
-            onSelected: (value) async {
-              if (value == 'sms_demo') {
-                if (context.mounted) {
-                  AppSnackBar.info(context, 'Simulating incoming SMS alerts...');
-                }
-                await NotificationService.simulateSmsBatch();
-              }
-            },
-            itemBuilder: (context) => [
-              const PopupMenuItem(
-                value: 'sms_demo',
-                child: Row(
-                  children: [
-                    Icon(Icons.sms_outlined,
-                        color: AppColors.gold, size: 18),
-                    SizedBox(width: 12),
-                    Text('Simulate SMS Import',
-                        style: TextStyle(color: AppColors.textPrimary)),
-                  ],
-                ),
-              ),
-            ],
+        const SizedBox(height: 2),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 12,
           ),
         ),
       ],
@@ -1322,61 +1285,12 @@ class _NotificationPreferencesCardState
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
+    final picked = await showModalBottomSheet<TimeOfDay>(
       context: context,
-      initialTime: TimeOfDay(hour: _hour, minute: _minute),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: AppColors.primary,
-              onPrimary: AppColors.textOnPrimary,
-              surface: AppColors.surface,
-              onSurface: AppColors.textPrimary,
-            ),
-            timePickerTheme: TimePickerThemeData(
-              backgroundColor: AppColors.surface.withOpacity(0.72),
-              hourMinuteColor: AppColors.primary.withOpacity(0.16),
-              hourMinuteTextColor: AppColors.textPrimary,
-              hourMinuteShape: RoundedRectangleBorder(
-                borderRadius: Radii.mdAll,
-                side: BorderSide(color: AppColors.primary.withOpacity(0.25)),
-              ),
-              dayPeriodColor: AppColors.primary.withOpacity(0.16),
-              dayPeriodTextColor: AppColors.textPrimary,
-              dayPeriodBorderSide: BorderSide(color: AppColors.primary.withOpacity(0.25)),
-              // Green-tinted glass dial with a gold hand — the same
-              // green+gold pairing used on the nav bar — instead of a
-              // flat near-black disc that barely reads as styled at all.
-              dialBackgroundColor: AppColors.primary.withOpacity(0.12),
-              dialHandColor: AppColors.gold,
-              dialTextColor: WidgetStateColor.resolveWith((states) =>
-                  states.contains(WidgetState.selected)
-                      ? AppColors.textOnPrimary
-                      : AppColors.textPrimary),
-              dialTextStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-              entryModeIconColor: AppColors.gold,
-              helpTextStyle: const TextStyle(
-                color: AppColors.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: Radii.lgAll,
-                side: BorderSide(color: AppColors.gold.withOpacity(0.20)),
-              ),
-              elevation: 0,
-            ),
-            textButtonTheme: TextButtonThemeData(
-              style: TextButton.styleFrom(foregroundColor: AppColors.gold),
-            ),
-          ),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: child!,
-          ),
-        );
-      },
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withOpacity(0.5),
+      isScrollControlled: true,
+      builder: (context) => _TimePickerSheet(initial: TimeOfDay(hour: _hour, minute: _minute)),
     );
     if (picked == null) return;
     setState(() {
@@ -1566,22 +1480,38 @@ class _NotificationPreferencesCardState
               child: SizedBox(
                 width: double.infinity,
                 child: GlassContainer(
-                  color: AppColors.primary,
-                  borderRadius: Radii.smAll,
-                  blurSigma: 10,
-                  tintOpacityStart: 0.10,
-                  tintOpacityEnd: 0.03,
-                  borderOpacity: 0.18,
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  color: AppColors.gold,
+                  secondaryColor: AppColors.primary,
+                  borderRadius: Radii.mdAll,
+                  blurSigma: 20,
+                  tintOpacityStart: 0.20,
+                  tintOpacityEnd: 0.05,
+                  borderOpacity: 0.24,
+                  boxShadow: AppShadows.soft,
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
                   child: Row(
                     children: [
-                      const Icon(Icons.schedule, color: AppColors.textSecondary, size: 16),
-                      const SizedBox(width: 8),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: AppColors.gold.withOpacity(0.18),
+                          borderRadius: Radii.smAll,
+                        ),
+                        child: const Icon(Icons.schedule, color: AppColors.gold, size: 16),
+                      ),
+                      const SizedBox(width: 12),
                       Text(_formatTime(_hour, _minute),
-                          style: const TextStyle(color: AppColors.textPrimary, fontSize: 13)),
+                          style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
                       const Spacer(),
                       const Text('Change',
-                          style: TextStyle(color: AppColors.primary, fontSize: 12)),
+                          style: TextStyle(
+                              color: AppColors.primary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
@@ -1685,6 +1615,181 @@ class _FrequencyPill extends StatelessWidget {
             color: selected ? AppColors.primary : AppColors.textSecondary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// A frosted glass bottom sheet wrapping a native-feeling iOS scroll-wheel
+// time picker — replaces the stock Material clock dial, which read as a
+// generic system dialog next to the rest of the app's custom glass cards.
+class _TimePickerSheet extends StatefulWidget {
+  final TimeOfDay initial;
+  const _TimePickerSheet({required this.initial});
+
+  @override
+  State<_TimePickerSheet> createState() => _TimePickerSheetState();
+}
+
+class _TimePickerSheetState extends State<_TimePickerSheet> {
+  late DateTime _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _selected = DateTime(
+        now.year, now.month, now.day, widget.initial.hour, widget.initial.minute);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: ClipRRect(
+          borderRadius: Radii.xlAll,
+          child: BackdropFilter(
+            // Heavier blur + a much lighter fill than a normal card so the
+            // dashboard behind actually shows through — this is what reads
+            // as "glass" rather than a solid panel with a blurred edge.
+            filter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppColors.elevated.withOpacity(0.55),
+                    AppColors.surface.withOpacity(0.45),
+                  ],
+                ),
+                borderRadius: Radii.xlAll,
+                // A plain BoxDecoration.border can't paint a gradient, so we
+                // approximate the light-catching glass edge with a single
+                // soft, semi-transparent highlight color instead.
+                border: Border.all(color: Colors.white.withOpacity(0.18), width: 1.2),
+                boxShadow: [
+                  ...AppShadows.floating,
+                  BoxShadow(
+                    color: AppColors.gold.withOpacity(0.10),
+                    blurRadius: 40,
+                    spreadRadius: -8,
+                  ),
+                ],
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.24),
+                        borderRadius: Radii.pillAll,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancel',
+                            style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w600)),
+                      ),
+                      const Spacer(),
+                      const Text('Reminder time',
+                          style: TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold)),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => Navigator.pop(
+                            context,
+                            TimeOfDay(
+                                hour: _selected.hour, minute: _selected.minute)),
+                        child: const Text('Done',
+                            style: TextStyle(
+                                color: AppColors.gold,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  Divider(height: 25, thickness: 1, color: Colors.white.withOpacity(0.08)),
+                  SizedBox(
+                    height: 200,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Custom highlight in place of iOS's flat grey
+                        // selection box — a soft gold/green glass pill that
+                        // matches the sheet instead of clashing with it.
+                        IgnorePointer(
+                          child: Container(
+                            height: 40,
+                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  AppColors.gold.withOpacity(0.22),
+                                  AppColors.primary.withOpacity(0.16),
+                                ],
+                              ),
+                              borderRadius: Radii.mdAll,
+                              border: Border.all(
+                                  color: AppColors.gold.withOpacity(0.45), width: 1),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.gold.withOpacity(0.20),
+                                  blurRadius: 16,
+                                  spreadRadius: -2,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        CupertinoTheme(
+                          data: CupertinoThemeData(
+                            brightness: Brightness.dark,
+                            primaryColor: AppColors.gold,
+                            textTheme: CupertinoTextThemeData(
+                              dateTimePickerTextStyle: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          child: CupertinoDatePicker(
+                            mode: CupertinoDatePickerMode.time,
+                            initialDateTime: _selected,
+                            use24hFormat: false,
+                            backgroundColor: Colors.transparent,
+                            selectionOverlayBuilder: (
+                              BuildContext context, {
+                              required int selectedIndex,
+                              required int columnCount,
+                            }) =>
+                                null,
+                            onDateTimeChanged: (dt) => setState(() => _selected = dt),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

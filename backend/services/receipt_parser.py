@@ -1,6 +1,13 @@
 """
-Receipt Parser Service v2 — Uses Groq Vision API
-No ML Kit needed! Groq Llama Vision reads image directly.
+Receipt Parser Service v2 — image scanning uses Gemini Vision, text
+parsing stays on Groq.
+
+Groq's free tier no longer includes a vision-capable model on this
+account (meta-llama/llama-4-scout-17b-16e-instruct was removed — see
+git history), so receipt *images* go to Gemini 2.5 Flash instead, which
+is natively multimodal. Everything else in this app (budget suggestions,
+chat, insights, the text-only receipt parser below) stays on Groq via
+`ai_assistant`.
 """
 
 import os
@@ -8,39 +15,51 @@ import sys
 import json
 import base64
 import re
-import requests
 from datetime import date
 from typing import Dict, Optional
+
+from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from dotenv import load_dotenv
+load_dotenv(dotenv_path=os.path.join(PROJECT_ROOT, '.env'))
+
 from backend.services.ai_service import ai_assistant
 
-# Groq Vision model (free tier)
-GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
+GEMINI_VISION_MODEL = "gemini-flash-latest"
+
+_gemini_client: Optional["genai.Client"] = None
+
+
+def _get_gemini_client() -> "genai.Client":
+    global _gemini_client
+    if _gemini_client is None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY not found in .env file")
+        _gemini_client = genai.Client(api_key=api_key)
+    return _gemini_client
 
 
 class ReceiptParser:
     """
-    Parse receipts using Groq Vision AI — image in, structured data out!
+    Parse receipts — image in (Gemini Vision), structured data out!
     """
 
     @staticmethod
     def parse_receipt_image(base64_image: str, user_id: str) -> Dict:
         """
-        Send image directly to Groq Vision. AI extracts everything.
+        Send image directly to Gemini. AI extracts everything.
         """
         if not base64_image or len(base64_image) < 100:
             return {'success': False, 'error': 'Invalid image data'}
 
         try:
-            headers = {
-                "Authorization": f"Bearer {os.getenv("GROQ_API_KEY")}",
-                "Content-Type": "application/json",
-            }
-            
             prompt = """Analyze this receipt image and extract data.
 Return ONLY valid JSON, no markdown, no explanation.
 Format:
@@ -54,58 +73,47 @@ Format:
 
 Rules:
 - merchant: Business name from receipt header
-- amount: TOTAL amount (float, no currency symbol)  
+- amount: TOTAL amount (float, no currency symbol)
 - date: Purchase date in YYYY-MM-DD format
 - items_count: Approximate number of items
 - confidence: high if clear, low if unclear
 
 If unreadable, return: {"success": false, "error": "reason"}"""
 
-            payload = {
-                "model": GROQ_VISION_MODEL,
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt},
-                            {
-                                "type": "image_url",
-                                "image_url": {
-                                    "url": f"data:image/jpeg;base64,{base64_image}"
-                                }
-                            }
-                        ]
-                    }
+            image_bytes = base64.b64decode(base64_image)
+            response = _get_gemini_client().models.generate_content(
+                model=GEMINI_VISION_MODEL,
+                contents=[
+                    prompt,
+                    types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"),
                 ],
-                "max_tokens": 300,
-                "temperature": 0.1,
-            }
-            
-            response = requests.post(
-                "https://api.groq.com/openai/v1/chat/completions",
-                headers=headers,
-                json=payload,
-                timeout=30,
+                config=types.GenerateContentConfig(
+                    # Gemini's newer models spend part of max_output_tokens
+                    # on internal "thinking" tokens before writing the
+                    # actual answer — 300 was low enough that the whole
+                    # budget went to thinking and the response came back
+                    # empty (finish_reason=MAX_TOKENS). Disabling thinking
+                    # (unnecessary for a simple extraction task) and
+                    # raising the budget fixes that.
+                    thinking_config=types.ThinkingConfig(thinking_budget=0),
+                    max_output_tokens=1024,
+                    temperature=0.1,
+                    # Forces a strict JSON body (no markdown fences, no
+                    # conversational preamble) — Gemini otherwise sometimes
+                    # wraps the answer in commentary despite the prompt
+                    # asking for none, which broke the old naive
+                    # ```-prefix-only markdown stripping below.
+                    response_mime_type="application/json",
+                ),
             )
-            
-            if response.status_code != 200:
-                return {
-                    'success': False,
-                    'error': f'AI API error: {response.status_code}',
-                }
-            
-            result = response.json()
-            content = result['choices'][0]['message']['content'].strip()
-            tokens = result.get('usage', {}).get('total_tokens', 0)
-            
-            # Clean up markdown
-            if content.startswith("```"):
-                content = content.split("```")[1]
-                if content.startswith("json"):
-                    content = content[4:]
-            content = content.strip()
 
-            parsed = json.loads(content)
+            content = (response.text or "").strip()
+            tokens = (
+                response.usage_metadata.total_token_count
+                if response.usage_metadata else 0
+            )
+
+            parsed = ai_assistant._parse_llm_json(content)
             
             # Track tokens
             ai_assistant._update_quota(user_id, tokens)
@@ -138,6 +146,14 @@ If unreadable, return: {"success": false, "error": "reason"}"""
             }
         except json.JSONDecodeError:
             return {'success': False, 'error': 'AI returned invalid JSON'}
+        except genai_errors.APIError as e:
+            if e.code == 429:
+                return {
+                    'success': False,
+                    'error': "AI is busy right now — you've hit today's free usage "
+                             "limit for receipt scanning. Please try again later.",
+                }
+            return {'success': False, 'error': 'AI service error. Please try again.'}
         except Exception as e:
             return {'success': False, 'error': f'Parse error: {str(e)}'}
 
@@ -164,7 +180,7 @@ Return ONLY valid JSON:
 
         user_prompt = f"Parse this receipt:\n\n{raw_text}\n\nReturn JSON only."
 
-        result = ai_assistant._call_groq(system_prompt, user_prompt, max_tokens=300)
+        result = ai_assistant._call_llm(system_prompt, user_prompt, max_tokens=300)
         if not result["success"]:
             return {'success': False, 'error': result.get('error', 'AI failed')}
 

@@ -7,6 +7,8 @@ import '../constants/app_motion.dart';
 import '../constants/app_spacing.dart';
 import '../providers/auth_provider.dart';
 import '../screens/auth/welcome_screen.dart';
+import '../services/api_service.dart';
+import '../widgets/app_snackbar.dart';
 import 'glass_container.dart';
 
 class ProfileSheet extends StatelessWidget {
@@ -90,6 +92,38 @@ class ProfileSheet extends StatelessWidget {
           (route) => false,
         );
       }
+    }
+  }
+
+  Future<void> _handleDeleteAccount(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withOpacity(0.55),
+      builder: (_) => const _DeleteAccountDialog(),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await ApiService.deleteAccount();
+    } catch (e) {
+      if (context.mounted) {
+        AppSnackBar.error(
+          context,
+          'Failed to delete account: ${e.toString().replaceAll('Exception: ', '')}',
+        );
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
+    await context.read<AuthProvider>().signOut();
+
+    if (context.mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        AppRoute(builder: (_) => const WelcomeScreen()),
+        (route) => false,
+      );
     }
   }
 
@@ -220,6 +254,31 @@ class ProfileSheet extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 12),
+
+              // Delete account
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: () => _handleDeleteAccount(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.error,
+                    side: BorderSide(color: AppColors.error.withOpacity(0.4)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.delete_forever_outlined, size: 20),
+                  label: const Text(
+                    'Delete Account',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         );
@@ -308,6 +367,136 @@ class _ProfileRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Confirmation for the single most destructive action in the app —
+/// requires typing DELETE (not just tapping a button) before the
+/// confirm action even becomes tappable, since unlike logging out
+/// this can't be undone.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _controller = TextEditingController();
+  bool _canConfirm = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() {
+      final matches = _controller.text.trim().toUpperCase() == 'DELETE';
+      if (matches != _canConfirm) {
+        setState(() => _canConfirm = matches);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+      child: GlassContainer(
+        color: AppColors.error,
+        borderRadius: Radii.xlAll,
+        blurSigma: 26,
+        tintOpacityStart: 0.22,
+        tintOpacityEnd: 0.08,
+        borderOpacity: 0.24,
+        boxShadow: AppShadows.floating,
+        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Delete account?',
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'This permanently erases your account and everything in '
+              'it — transactions, budgets, subscriptions, savings goals. '
+              'This cannot be undone.',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Type DELETE to confirm',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              style: const TextStyle(color: AppColors.textPrimary),
+              decoration: InputDecoration(
+                isDense: true,
+                filled: true,
+                fillColor: Colors.black.withOpacity(0.2),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _canConfirm
+                      ? () {
+                          HapticFeedback.heavyImpact();
+                          Navigator.pop(context, true);
+                        }
+                      : null,
+                  child: Text(
+                    'Delete Forever',
+                    style: TextStyle(
+                      color: _canConfirm
+                          ? AppColors.error
+                          : AppColors.textSecondary.withOpacity(0.4),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

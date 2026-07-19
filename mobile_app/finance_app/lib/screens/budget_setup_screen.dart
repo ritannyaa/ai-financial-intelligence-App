@@ -196,8 +196,15 @@ class _BudgetSetupScreenState extends State<BudgetSetupScreen> {
                               child: ElevatedButton(
                                 onPressed: () async {
                                   await provider.generateAIBudget();
-                                  if (mounted && provider.aiSuggestion != null) {
+                                  if (!context.mounted) return;
+                                  if (provider.aiSuggestion != null) {
                                     setState(() => _showAISuggestion = true);
+                                  } else {
+                                    AppSnackBar.error(
+                                      context,
+                                      provider.errorMessage ??
+                                          'AI budget suggestion failed',
+                                    );
                                   }
                                 },
                                 style: ElevatedButton.styleFrom(

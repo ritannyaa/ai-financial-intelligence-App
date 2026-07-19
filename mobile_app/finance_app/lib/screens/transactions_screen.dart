@@ -9,6 +9,7 @@ import '../constants/app_strings.dart';
 import '../constants/app_text.dart';
 import '../models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
+import '../services/notification_service.dart';
 import '../utils/merchant_icon.dart';
 import '../widgets/animated_number.dart';
 import '../widgets/app_snackbar.dart';
@@ -85,18 +86,29 @@ class TransactionsScreen extends StatelessWidget {
                       child: !provider.hasData
                           ? ListView(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              children: const [
-                                SizedBox(height: 120),
+                              children: [
+                                const SizedBox(height: 120),
                                 Center(
                                   child: Column(
                                     children: [
-                                      Icon(Icons.receipt_long,
-                                          size: 56, color: AppColors.textHint),
-                                      SizedBox(height: 16),
+                                      Icon(
+                                        provider.selectedSource == 'sms'
+                                            ? Icons.sms_outlined
+                                            : Icons.receipt_long,
+                                        size: 56,
+                                        color: AppColors.textHint,
+                                      ),
+                                      const SizedBox(height: 16),
                                       Text(
-                                        AppStrings.noTransactions,
+                                        provider.selectedSource == 'sms'
+                                            ? 'No SMS transactions yet'
+                                            : AppStrings.noTransactions,
                                         style: AppText.caption,
                                       ),
+                                      if (provider.selectedSource == 'sms') ...[
+                                        const SizedBox(height: 20),
+                                        const _GenerateSmsButton(),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -146,6 +158,58 @@ class TransactionsScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ==========================================================
+// GENERATE SMS — demo button shown only on the SMS filter's empty
+// state. Disappears once SMS transactions exist (hasData flips true
+// after the batch lands); reappears if they're all deleted.
+// ==========================================================
+class _GenerateSmsButton extends StatefulWidget {
+  const _GenerateSmsButton();
+
+  @override
+  State<_GenerateSmsButton> createState() => _GenerateSmsButtonState();
+}
+
+class _GenerateSmsButtonState extends State<_GenerateSmsButton> {
+  bool _generating = false;
+
+  Future<void> _generate() async {
+    setState(() => _generating = true);
+    try {
+      await NotificationService.simulateSmsBatch();
+      if (mounted) {
+        await context.read<TransactionProvider>().refresh();
+      }
+    } finally {
+      if (mounted) setState(() => _generating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton.icon(
+      onPressed: _generating ? null : _generate,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.textOnPrimary,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      icon: _generating
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.textOnPrimary,
+              ),
+            )
+          : const Icon(Icons.sms_outlined, size: 18),
+      label: Text(_generating ? 'Generating...' : 'Generate SMS'),
     );
   }
 }

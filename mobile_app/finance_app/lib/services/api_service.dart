@@ -204,6 +204,40 @@ class ApiService {
     }
   }
 
+  /// Permanently deletes the current user's account and every row of
+  /// their data on the backend (transactions, budgets, subscriptions,
+  /// savings goals, etc.), then the Supabase Auth user itself. Cannot
+  /// be undone — the caller is responsible for confirming with the
+  /// user and signing them out locally afterward.
+  static Future<void> deleteAccount() async {
+    try {
+      final uri = Uri.parse('$_baseUrl/auth/account');
+      final response =
+          await http.delete(uri, headers: _headers).timeout(_timeout);
+
+      if (response.statusCode == 200) return;
+
+      String detail = response.body;
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map && decoded['detail'] != null) {
+          detail = decoded['detail'].toString();
+        }
+      } catch (_) {}
+      throw ApiException(statusCode: response.statusCode, message: detail);
+    } on SocketException {
+      throw const ApiException(
+        statusCode: 0,
+        message:
+            'Cannot connect to server. Make sure the backend is running on port 8000.',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException(statusCode: 0, message: 'Unexpected error: $e');
+    }
+  }
+
   /// Parses a single bank/UPI SMS alert (e.g. from a notification) into a
   /// transaction — same idea as CSV/PDF import, just for one message.
   static Future<Map<String, dynamic>> importSms(String text) async {

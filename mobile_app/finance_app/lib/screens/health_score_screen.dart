@@ -83,7 +83,27 @@ class HealthScoreScreen extends StatelessWidget {
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(20, 40, 20, Spacing.navBarClearance(context)),
-                child: _NeedsIncomeCard(
+                child: _EmptyStateCard(
+                  icon: Icons.currency_rupee_rounded,
+                  title: 'Income needed',
+                  message: provider.healthScore!.message,
+                ),
+              ),
+            );
+          }
+
+          if (provider.healthScore!.needsTransactions) {
+            return RefreshIndicator(
+              onRefresh: () async =>
+                  context.read<InsightsProvider>().fetchAllInsights(),
+              color: AppColors.primary,
+              backgroundColor: AppColors.surface,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(20, 40, 20, Spacing.navBarClearance(context)),
+                child: _EmptyStateCard(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'No transactions yet',
                   message: provider.healthScore!.message,
                 ),
               ),
@@ -187,10 +207,19 @@ class HealthScoreScreen extends StatelessWidget {
 // NEEDS INCOME — shown when the user has no monthly_income set, so we
 // don't silently fake a number to compute a misleading score.
 // ==========================================================
-class _NeedsIncomeCard extends StatelessWidget {
+// Shared empty-state card for the health score screen — used both when
+// the user hasn't set an income yet and when they have no transactions
+// yet, so neither case falls through to a fully-computed score.
+class _EmptyStateCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
   final String message;
 
-  const _NeedsIncomeCard({required this.message});
+  const _EmptyStateCard({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -212,16 +241,16 @@ class _NeedsIncomeCard extends StatelessWidget {
               color: AppColors.warning.withOpacity(0.15),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.currency_rupee_rounded,
+            child: Icon(
+              icon,
               color: AppColors.warning,
               size: 32,
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Income needed',
-            style: TextStyle(
+          Text(
+            title,
+            style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 20,
               fontWeight: FontWeight.bold,

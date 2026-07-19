@@ -18,7 +18,7 @@ if DATA_INGESTION not in sys.path:
 
 from db_client import supabase
 from backend.middleware.auth_middleware import get_current_user
-from backend.services.auth_service import get_user_profile, update_user_profile
+from backend.services.auth_service import get_user_profile, update_user_profile, delete_user_account
 
 router = APIRouter()
 
@@ -222,3 +222,18 @@ def get_me(user: dict = Depends(get_current_user)):
     Used by frontend to verify token on app startup.
     """
     return {"user": user, "authenticated": True}
+
+
+@router.delete("/account")
+def delete_account(user: dict = Depends(get_current_user)):
+    """
+    Permanently erase the current user's account and all their data
+    (transactions, budgets, subscriptions, savings goals, etc.) across
+    every table, then delete the Supabase Auth user itself. Cannot be
+    undone.
+    """
+    try:
+        delete_user_account(user["id"])
+        return {"message": "Account and all associated data permanently deleted"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Account deletion failed: {e}")

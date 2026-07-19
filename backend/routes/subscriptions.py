@@ -45,15 +45,19 @@ def detect_subscriptions(user: dict = Depends(get_current_user)):
     Saves detected ones to database.
     """
     detected = SubscriptionKiller.detect_from_transactions(user["id"])
-    
+
+    # Always save — even an empty result — so stale rows that no longer
+    # qualify (e.g. saved under an older, looser detection rule) get
+    # pruned by save_detected_subscriptions instead of lingering forever.
+    result = SubscriptionKiller.save_detected_subscriptions(user["id"], detected)
+
     if not detected:
         return {
             "message": "No subscriptions detected yet. Add more transactions first.",
             "count": 0,
             "subscriptions": []
         }
-    
-    result = SubscriptionKiller.save_detected_subscriptions(user["id"], detected)
+
     
     return {
         "message": f"Detected {result.get('saved', 0)} subscriptions",
