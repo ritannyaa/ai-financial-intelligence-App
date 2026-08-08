@@ -148,6 +148,10 @@ Then run:
 ```bash
 flutter run
 ```
+
+cd mobile_app/finance_app
+flutter run -d "iPhone 17 Pro"
+
 Pick your target device/simulator when prompted, or target one directly:
 ```bash
 flutter run -d "iPhone 17 Pro"   # iOS Simulator
@@ -168,3 +172,29 @@ For a physical iPhone, connect it via USB (or the same Wi-Fi network for wireles
 - **Mobile app can't reach the backend:** Check the `_baseUrl` in `lib/services/*.dart` matches how you're running things (see 3.2), and confirm the backend is actually running (`curl http://localhost:8000/health`).
 - **401/403 from the API:** Make sure you're signed in via `/auth/login` first and passing the resulting token — most routes are scoped to the authenticated user via `backend/middleware/auth_middleware.py`.
 - **Supabase errors on startup:** Double-check `SUPABASE_URL`, `SUPABASE_KEY`, and `SUPABASE_SERVICE_KEY` in `.env`, and that the expected tables exist in your Supabase project.
+
+
+
+Terminal 1 — Backend (FastAPI)
+
+cd /Users/yaheshsmac/ai-financial-intelligence-assistant
+source venv/bin/activate
+uvicorn backend.main:app --reload --port 8000
+Verify: curl http://localhost:8000/health — or open http://localhost:8000/docs for Swagger.
+
+Terminal 2 — Flutter app
+
+cd /Users/yaheshsmac/ai-financial-intelligence-assistant/mobile_app/finance_app
+flutter pub get          # only needed after dependency changes
+open -a Simulator        # boot a simulator if none is running
+flutter run -d "iPhone 17 Pro"
+Other targets: flutter run -d macos, flutter run -d chrome, or flutter devices to list what's connected.
+
+The one thing that bites
+_baseUrl is hardcoded to http://localhost:8000 in all six files under lib/services/ (api_service.dart:13, budget_service.dart:9, chat_service.dart:6, receipt_service.dart:9, savings_service.dart:8, subscription_service.dart). That works as-is for iOS Simulator and macOS. For anything else you must edit all six:
+
+Target	_baseUrl
+iOS Simulator / macOS	http://localhost:8000 (default)
+Android Emulator	http://10.0.2.2:8000
+Physical device	http://<your-LAN-IP>:8000 + run uvicorn with --host 0.0.0.0
+Note your .env also has a GEMINI_API_KEY that the README doesn't document — worth checking whether it's actually in use, since the README only mentions Groq.
