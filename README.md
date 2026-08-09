@@ -197,4 +197,4 @@ Target	_baseUrl
 iOS Simulator / macOS	http://localhost:8000 (default)
 Android Emulator	http://10.0.2.2:8000
 Physical device	http://<your-LAN-IP>:8000 + run uvicorn with --host 0.0.0.0
-Note your .env also has a GEMINI_API_KEY that the README doesn't document — worth checking whether it's actually in use, since the README only mentions Groq.
+Note your .env also has a GEMINI_API_KEY that the README doesn't document — worth checking whether it's actually in use, since the README only mentions Groq.# AI-Finance-App
